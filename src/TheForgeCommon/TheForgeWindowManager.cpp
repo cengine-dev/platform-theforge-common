@@ -15,6 +15,7 @@
 // as cenas consomem
 #include "ForgeFrame.h"
 #include "ForgeMesh.h"
+#include "ForgeSkeleton.h"
 #include "ForgeSpriteUi.h"
 #include "ForgeUi.h"
 
@@ -342,6 +343,7 @@ TheForgeWindowManager::TheForgeWindowManager(const TheForgeWindowDesc& desc):
     m_desc.sprites.frameCount = kDataBufferCount;
     m_desc.lines.frameCount = kDataBufferCount;
     m_desc.mesh.frameCount = kDataBufferCount;
+    m_desc.skeleton.frameCount = kDataBufferCount;
     gDepthEnabled = m_desc.depth.enabled;
     gClearDepth = m_desc.depth.clearDepth;
     gClearColor[0] = m_desc.clearColor[0];
@@ -454,6 +456,7 @@ bool TheForgeWindowManager::initGraphics()
     forgesprite::init(pRenderer, m_desc.sprites);
     forgeline::init(pRenderer, m_desc.lines);
     forgemesh::init(pRenderer, m_desc.mesh);
+    forgeskeleton::init(pRenderer, m_desc.skeleton);
 
     // fontes: o contexto fontstash ja existe (platformInitFontSystem no
     // init()); aqui entram a fonte e os recursos de GPU do sistema
@@ -494,6 +497,13 @@ bool TheForgeWindowManager::initGraphics()
     forgemesh::load(&reloadAll, pSwapChain->ppRenderTargets[0]->mFormat, pSwapChain->ppRenderTargets[0]->mSampleCount,
                     pSwapChain->ppRenderTargets[0]->mSampleQuality,
                     pDepthBuffer ? pDepthBuffer->mFormat : TinyImageFormat_UNDEFINED);
+    // O esqueleto NAO recebe o formato de profundidade, e a ausencia e o
+    // ponto: ele desenha em overlay (ver `ForgeSkeleton.h`). Aqui ele so
+    // guarda o alvo -- quem cria o pipeline dele e o `loadSkeleton` da cena,
+    // porque a geometria dos ossos depende de quantas juntas o rig tem.
+    forgeskeleton::load(&reloadAll, pSwapChain->ppRenderTargets[0]->mFormat,
+                        pSwapChain->ppRenderTargets[0]->mSampleCount,
+                        pSwapChain->ppRenderTargets[0]->mSampleQuality);
 
     waitForAllResourceLoads();
     return true;
@@ -595,6 +605,7 @@ void TheForgeWindowManager::update()
     // A ponte 3D nao recebe largura/altura: ela nao projeta de pixels, recebe
     // matriz. E a diferenca entre as tres pontes 2D e esta, em uma assinatura.
     forgemesh::begin(gFrameCmd, gFrameIndex);
+    forgeskeleton::begin(gFrameCmd, gFrameIndex);
     forgeui::beginDraw(gFrameCmd, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, gFontID);
 }
 
@@ -606,6 +617,7 @@ void TheForgeWindowManager::present()
     forgesprite::flush();
     forgeline::flush();
     forgemesh::end();
+    forgeskeleton::end();
 
     RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[gFrameImageIndex];
 
@@ -654,6 +666,7 @@ void TheForgeWindowManager::cleanup()
     forgesprite::unload(&reloadAll);
     forgeline::unload(&reloadAll);
     forgemesh::unload(&reloadAll);
+    forgeskeleton::unload(&reloadAll);
 
     unloadFontSystem(RELOAD_TYPE_ALL);
     exitFontSystem();
@@ -661,6 +674,7 @@ void TheForgeWindowManager::cleanup()
     forgesprite::exit();
     forgeline::exit();
     forgemesh::exit();
+    forgeskeleton::exit();
 
     removeGameDepthBuffer();
     removeSwapChain(pRenderer, pSwapChain);

@@ -1,6 +1,6 @@
 # 14 - Esqueleto e animacao, com skinning na GPU
 
-- **Status:** todo
+- **Status:** em andamento — **item 4 do escopo ENTREGUE na 0.24.0** (`ForgeSkeleton.h`); faltam 1, 2 e 3
 - **Categoria:** Plataforma (a ultima do pipeline, e a mais cara)
 - **Registrada em:** 2026-09-03
 - **Depende de:** task 11 (obrigatoriamente)
@@ -42,6 +42,43 @@ Nada disso precisa ser escrito. Precisa ser **ligado**.
    malha -- e ferramenta de conferencia, nao enfeite. E o unico jeito de ver que
    a hierarquia entrou certa antes de a deformacao entrar.
 
+   > **ENTREGUE na 0.24.0** (`ForgeSkeleton.h` + `ForgeSkeletonDesc.h`),
+   > validado pelo degrau 08 do `diorama`. O que se aprendeu fazendo esta
+   > abaixo, em "O que o item 4 descobriu".
+
+## O que o item 4 descobriu
+
+Tres coisas, e nenhuma delas estava no plano:
+
+**1. Quase nada precisava ser escrito, e o que faltava nao era codigo de
+desenho.** A geometria de junta e de osso vive em
+`ModifiedSonyMath/common.hpp` (`generateQuad`, `generateIndexedBonePoints`) e
+os shaders sao compilados pelo projeto `OS` do The-Forge, entao chegam de graca
+no `CompiledShaders` de qualquer consumidor deste casco. O modulo inteiro e
+cola: ciclo de vida, a ordem entre `Rig` e `SkeletonBatcher`, e a traducao de
+camera.
+
+**2. `ComputeBindPose` nao precisa de `Animation` nenhuma** — ela roda o
+`LocalToModelJob` com `joint_rest_poses()`. Isso **partiu a task em duas** de
+um jeito limpo: a hierarquia se confere sem tocar em clipe, e o degrau 08 do
+lab existiu por causa disso.
+
+Cuidado: `AnimatedObject::Initialize(rig, NULL)` e seguro (so guarda o
+ponteiro), mas `Update` desreferencia `mAnimation` **sem checar**
+(`AnimatedObject.cpp:163`). Este modulo nunca chama `Update`.
+
+**3. A CONVENCAO DE PROFUNDIDADE do The-Forge nao e a deste casco, e so se
+descobre lendo o `.cpp`.** O pipeline do `SkeletonBatcher` fixa
+`mDepthFunc = CMP_GEQUAL` (`SkeletonBatcher.cpp:205`) — Z invertido, a
+convencao dos samples. O default daqui e Z padrao (clear 1.0, `CMP_LEQUAL`), e
+a tabela do `TheForgeDepthDesc` ja dizia que combinar errado da "tudo
+desenhando" ou "nada desenhando".
+
+Nao houve conflito porque o esqueleto **quer** desenhar sem profundidade de
+qualquer jeito (ele mora dentro da malha). Mas a coincidencia e sorte, e fica
+registrada: **um modulo de terceiro pode trazer uma convencao de Z junto, e ela
+nao aparece em assinatura nenhuma.**
+
 ## O que a cengine PODE ganhar aqui, e o que nao pode
 
 **Nao pode:** amostragem de clipe esqueletico, blending, o formato `ozz`. Isso e
@@ -57,7 +94,12 @@ diferenca e o achado. A pergunta fica registrada, sem resposta antecipada.
 
 1. Um modelo do Blender com esqueleto e uma acao toca a animacao, com a malha
    deformando -- e a deformacao acontece **no vertex shader**.
-2. As juntas desenhadas pelo `SkeletonBatcher` batem com a hierarquia do
-   Blender (numero de ossos, pai de cada um, pose de repouso).
+2. ~~As juntas desenhadas pelo `SkeletonBatcher` batem com a hierarquia do
+   Blender (numero de ossos, pai de cada um, pose de repouso).~~ **CUMPRIDO**
+   (degrau 08 do `diorama`) — com um achado: uma armadura de **3 ossos** vira
+   **4 juntas** no `.ozz`, porque o glTF poe o no do OBJETO armadura na
+   hierarquia. E o `.ozz` guarda a CABECA de cada osso, nunca a cauda, entao
+   sobram **2 segmentos** desenhaveis. Nada disso e defeito; e o formato — e so
+   apareceu porque alguem contou.
 3. Um quadro escolhido da animacao, parado, bate com o mesmo quadro no Blender.
 4. Dois objetos com o mesmo esqueleto e clipes diferentes rodam ao mesmo tempo.

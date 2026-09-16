@@ -39,10 +39,21 @@
   **Nada da cengine.** Ela e outro repo, com os modulos opt-in dela; quem
   escolhe quais linkar e o consumidor, e o casco nao tem opiniao sobre isso.
 
-  **Nada de configuracao.** Sem flags de compilador, sem definicoes, sem
-  configuracao de link. Este arquivo diz QUAIS ARQUIVOS o casco tem — e so.
-  Configuracao e do projeto, e misturar as duas coisas transformaria um `.props`
-  de fontes num `.props` com opiniao.
+  **Nada de configuracao ESCOLHIDA PELO CONSUMIDOR.** Sem flags de compilador,
+  sem definicoes, sem nivel de otimizacao: isso e do projeto, e misturar as duas
+  coisas transformaria um `.props` de fontes num `.props` com opiniao.
+
+  A fronteira nao e "arquivo sim, configuracao nao" — e **de quem e a decisao**.
+  A task 23 ja tinha achado o mesmo buraco pelo lado dos `#include`:
+
+  > Ha duas coisas diferentes: *quais modulos da cengine LINKAR* e *de que
+  > cabecalhos o CASCO precisa para compilar*. O segundo nao e opiniao sobre o
+  > consumidor: e a descricao de um requisito proprio.
+
+  Uma biblioteca sem a qual um modulo DESTE repo nao linka e requisito proprio,
+  pela mesma regra. E o caso do `ForgeSkeleton.h` e das duas do ozz — ver o
+  ItemDefinitionGroup opt-in mais abaixo. Requisito proprio se declara; escolha
+  do consumidor, nao.
 -->
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
@@ -62,7 +73,7 @@
          **Esta propriedade passa a ser a FONTE.** O numero do README e prosa
          para quem le; este e o que o build ve. Quando subir a versao, suba os
          dois — e o `README.md` diz que este manda. -->
-    <TheForgeCommonVersion>0.23.0</TheForgeCommonVersion>
+    <TheForgeCommonVersion>0.24.0</TheForgeCommonVersion>
   </PropertyGroup>
 
   <!-- As pontes de desenho e o casco da janela: as unidades que TODO consumidor
@@ -110,6 +121,36 @@
   <ItemGroup Condition="'$(TheForgeCommonAudio)' == 'true'">
     <ClCompile Include="$(TheForgeCommonDir)ForgeAudio.cpp" />
   </ItemGroup>
+
+  <!-- O ESQUELETO VISIVEL, e ele nasce DESLIGADO.
+
+       O `ForgeSkeleton.h` (task 14) e so cabecalho: nao ha `.cpp` novo, nao ha
+       FSL novo (os `joint.*`/`bone.*` sao compilados pelo projeto `OS` do
+       The-Forge e o `PreLinkEvent` de todo consumidor ja os copia). **O que ele
+       vaza para o consumidor sao duas bibliotecas de link**, que a solution do
+       The-Forge ja produz ao lado de `OS.lib` e `Renderer.lib`:
+
+           ozz_base.lib   ozz_animation.lib
+
+       Sem elas, quem ligar `skeleton.enabled` recebe uma parede de LNK2019 em
+       simbolos `ozz::animation::...` — que nao dizem "falta uma lib", dizem
+       "falta um simbolo com nome enorme".
+
+       Ligar e a mesma receita do audio:
+
+           <PropertyGroup>
+             <TheForgeCommonSkeleton>true</TheForgeCommonSkeleton>
+           </PropertyGroup>
+           <Import Project="$(CommonRoot)src\TheForgeCommon\TheForgeCommon.props" />
+
+       **Desligado, este arquivo e byte por byte o de antes.** O `%(...)` no fim
+       preserva o que o projeto ja tinha, e o `LibraryPath` continua sendo do
+       projeto: o casco diz QUAL biblioteca, nao ONDE ela esta. -->
+  <ItemDefinitionGroup Condition="'$(TheForgeCommonSkeleton)' == 'true'">
+    <Link>
+      <AdditionalDependencies>ozz_base.lib;ozz_animation.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
 
   <!-- Os shaders do casco (sprite, line, mesh) mais os rootsigs padrao.
 

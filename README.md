@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.23.0)
+## Conteudo (0.24.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,51 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.24.0
+
+- **`ForgeSkeleton` — a hierarquia visivel** (task 14, item 4 do escopo). Carrega
+  um `skeleton.ozz` do `AssetPipelineCmd -pa`, monta o `Rig`, poe o rig na
+  **pose de repouso** (`AnimatedObject::ComputeBindPose`) e desenha as juntas e
+  os ossos com o `SkeletonBatcher` do The-Forge.
+
+  **Metade do trabalho foi NAO escrever.** A geometria (`generateQuad`,
+  `generateIndexedBonePoints`) mora em `ModifiedSonyMath/common.hpp`, e os
+  shaders (`joint.*`, `bone.*`) sao compilados pelo projeto `OS` do The-Forge —
+  o `PreLinkEvent` que todo consumidor ja tem copia os binarios. Nao ha FSL novo
+  neste modulo, e nenhum `Shaders.list` de jogo muda.
+
+  **Ele desenha SEM PROFUNDIDADE, e isso e a decisao central**, com tres razoes
+  independentes (as tres escritas no `ForgeSkeleton.h`):
+
+  1. um esqueleto mora **dentro** da malha — com teste de profundidade nao
+     aparece um pixel dele. O Blender faz o mesmo com o "In Front" da armadura;
+  2. o pipeline do `SkeletonBatcher` fixa `CMP_GEQUAL` (Z **invertido**), e o
+     default deste casco e Z padrao (clear 1.0, `CMP_LEQUAL`). A tabela do
+     `TheForgeDepthDesc` ja avisava que combinar errado da "nada desenhando" —
+     e aqui daria exatamente isso. Nao ha desc que mude o `mDepthFunc` dele;
+  3. overlay vem por cima, e o esqueleto e overlay.
+
+  **Ordem obrigatoria na cena:** malha -> esqueleto -> HUD. O `draw()` troca o
+  quadro para o passe de overlay, e a troca nao volta atras.
+
+  **Limite declarado:** **um esqueleto por processo**. Nao e limitacao do
+  `SkeletonBatcher` — e que o `SkeletonRenderDesc` tem um buffer de ossos so, e
+  o `Draw` dele ja divide o lote por `mAnimatedObjects[0]->mRig->mNumJoints`.
+
+  Nasce desligado (`skeleton.enabled = false`), e **nao exige `depth.enabled`**,
+  ao contrario da ponte 3D.
+
+- **O `.props` passa a declarar uma exigencia de LINK** (`TheForgeCommonSkeleton`,
+  opt-in). Ligar o esqueleto acrescenta `ozz_base.lib` e `ozz_animation.lib` —
+  as duas ja produzidas pela solution do The-Forge. Sem elas o sintoma e uma
+  parede de LNK2019 em simbolos `ozz::animation::...`, que nao dizem "falta uma
+  lib".
+
+  A prosa do `.props` foi corrigida junto: a fronteira dele nao e "arquivo sim,
+  configuracao nao" — e **de quem e a decisao**. Requisito proprio de um modulo
+  daqui se declara; escolha do consumidor, nao. E o mesmo argumento que a
+  task 23 ja tinha feito pelo lado dos `#include`.
 
 ### Novo na 0.23.0
 

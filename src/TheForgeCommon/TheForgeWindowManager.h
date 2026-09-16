@@ -26,6 +26,7 @@
 
 #include "ForgeLineUi.h"
 #include "ForgeMeshDesc.h"
+#include "ForgeSkeletonDesc.h"
 #include "ForgeSpriteUi.h"
 
 /// Profundidade do quadro (task 10). **Nasce DESLIGADA**, e isso e regra da
@@ -87,6 +88,18 @@ struct TheForgeWindowDesc
     // pintor, e o forgemesh recusa em vez de desenhar algo plausivel e errado.
     // O frameCount tambem e preenchido pelo casco.
     forgemesh::MeshBatcherDesc mesh = {};
+
+    // O ESQUELETO visivel (task 14): enabled=false desliga.
+    //
+    // **Nao exige `depth.enabled`**, ao contrario da ponte 3D: ele desenha em
+    // OVERLAY, sem teste de profundidade, e o `ForgeSkeleton.h` da as tres
+    // razoes. A mais curta: um esqueleto mora DENTRO da malha, e com teste de
+    // profundidade nao aparece um pixel dele.
+    //
+    // Ligar isto acrescenta `ozz_base.lib` e `ozz_animation.lib` ao link — o
+    // `TheForgeCommon.props` cuida disso quando `TheForgeCommonSkeleton` esta
+    // ligado. O frameCount e preenchido pelo casco.
+    forgeskeleton::SkeletonBatcherDesc skeleton = {};
 
     // Cor de clear do swapchain (RGBA 0..1).
     float clearColor[4] = { 0.02f, 0.02f, 0.05f, 1.0f };
