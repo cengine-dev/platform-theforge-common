@@ -1,6 +1,6 @@
 # 20 - Liberar malha e material
 
-- **Status:** código pronto na 0.26.0 — falta ver a cena 4 do `diorama`
+- **Status:** done (0.26.0), vista na cena 4 do `diorama` em 2026-12-27
 - **Categoria:** Plataforma / 3D — **item de spec descartado em silencio**
 - **Registrada em:** 2026-09-07, na revisao do degrau 07 do `diorama`
 
