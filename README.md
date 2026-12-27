@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.25.0)
+## Conteudo (0.26.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,17 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.26.0
+
+**EXPERIMENTAL** (cengine, ADR 0004), como na 0.25.0.
+
+- **`ForgeMatriz.h`: `deColunaMaior(const float (&)[16])`** — leva a matriz da
+  `cengine` ao `mat4` do The-Forge. Uma funcao so, para `setCamera`, `draw` e o
+  resto.
+- **Corrigido: escala desigual nao torce mais a normal.** Um corpo achatado era
+  iluminado como se nao fosse. Com escala uniforme a imagem nao muda. Escala
+  negativa continua sem suporte.
 
 ### Novo na 0.25.0
 

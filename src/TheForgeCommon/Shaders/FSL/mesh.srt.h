@@ -96,12 +96,11 @@ STRUCT(UniformeDoObjeto)
     // MUNDO, que e onde a luz vive. Sem ela, girar o objeto giraria a
     // iluminacao junto -- um defeito que parece "a luz esta presa no objeto".
     //
-    // **Limitacao registrada:** para normal, o certo em geral e a
-    // INVERSA-TRANSPOSTA da modelo. Com rotacao, translacao e escala UNIFORME
-    // (o caso de tudo o que este ecossistema desenha hoje) as duas coincidem a
-    // menos de um fator, que o `normalize` do fragment absorve. Escala
-    // nao-uniforme torceria a normal -- e ai esta struct ganha um campo, e nao
-    // um remendo no shader.
+    // A normal usa a inversa-transposta dela, calculada no vertex shader (ver
+    // `mesh_normal.h.fsl`), e por isso escala desigual e permitida.
+    //
+    // **Escala negativa nao e.** Ela inverte o enrolamento dos triangulos, e o
+    // descarte de faces passa a esconder a frente do corpo.
     DATA(float4x4, modelo, None);
 
     // `x` = o indice da PRIMEIRA junta deste objeto no `gJuntas`. So o

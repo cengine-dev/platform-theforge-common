@@ -1,0 +1,20 @@
+#ifndef FORGEMESH_NORMAL_H
+#define FORGEMESH_NORMAL_H
+
+// Leva a normal ao espaco de mundo, com qualquer escala.
+//
+// A normal NAO acompanha a matriz do objeto quando a escala e desigual: achatar
+// uma esfera deitaria as normais, quando elas deviam ficar mais em pe. O certo e
+// a inversa-transposta, que a menos de um fator sao estes tres produtos vetoriais.
+// O fator nao importa: o fragment renormaliza.
+//
+// A tangente continua indo pela matriz do objeto, que e o certo para ela.
+float3 normalParaOMundo(float4x4 modelo, float3 n)
+{
+    float3 x = mul(modelo, float4(1.0f, 0.0f, 0.0f, 0.0f)).xyz;
+    float3 y = mul(modelo, float4(0.0f, 1.0f, 0.0f, 0.0f)).xyz;
+    float3 z = mul(modelo, float4(0.0f, 0.0f, 1.0f, 0.0f)).xyz;
+    return cross(y, z) * n.x + cross(z, x) * n.y + cross(x, y) * n.z;
+}
+
+#endif

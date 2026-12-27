@@ -17,6 +17,7 @@
 #include "../../../Graphics/ShaderUtilities.h.fsl" // a partir do FSL: ver o TheForgeCommon.props
 
 #include "mesh.srt.h"
+#include "mesh_normal.h.fsl"
 
 STRUCT(VSInput)
 {
@@ -60,19 +61,15 @@ VSOutput VS_MAIN(VSInput In)
     // o que custava reescrever a camera dentro de cada objeto.
     Out.Position = mul(gQuadro.viewProj, mul(gObjeto.modelo, float4(In.Position, 1.0f)));
     // Desempacota a normal octaedral e a leva ao espaco de MUNDO.
-    //
-    // O `0.0f` na quarta componente e o que faz disto uma DIRECAO e nao um
-    // ponto: a translacao da matriz e ignorada. Pondo `1.0f` ali, a normal
-    // ganharia a posicao do objeto e a iluminacao mudaria com a translacao --
-    // uma imagem plausivel, e errada.
-    const float3 normalDeModelo = decodeDir(unpackUnorm2x16(In.Normal));
-    Out.Normal = mul(gObjeto.modelo, float4(normalDeModelo, 0.0f)).xyz;
+    Out.Normal = normalParaOMundo(gObjeto.modelo, decodeDir(unpackUnorm2x16(In.Normal)));
 
     // A tangente vai pelo mesmo caminho. **A HANDEDNESS se perdeu**: o glTF
     // guarda a tangente como `float4` com `w = +-1` dizendo de que lado fica a
     // bitangente, e o empacotamento octaedral do `AssetPipeline` so carrega a
     // direcao. A bitangente e reconstruida como `cross(N, T)` no fragment, o que
     // assume `w = +1` -- e erra o sinal em malha com UV espelhada.
+    //
+    // O `0.0f` na quarta componente faz disto uma DIRECAO: a translacao nao conta.
     const float3 tangenteDeModelo = decodeDir(unpackUnorm2x16(In.Tangent));
     Out.Tangent = mul(gObjeto.modelo, float4(tangenteDeModelo, 0.0f)).xyz;
 

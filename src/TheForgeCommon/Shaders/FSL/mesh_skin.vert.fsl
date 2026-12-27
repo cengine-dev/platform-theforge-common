@@ -10,6 +10,7 @@
 #include "../../../Graphics/ShaderUtilities.h.fsl" // a partir do FSL: ver o TheForgeCommon.props
 
 #include "mesh.srt.h"
+#include "mesh_normal.h.fsl"
 
 STRUCT(VSInput)
 {
@@ -59,7 +60,7 @@ VSOutput VS_MAIN(VSInput In)
     float3 t = decodeDir(unpackUnorm2x16(In.Tangent));
     n = c0.xyz * n.x + c1.xyz * n.y + c2.xyz * n.z;
     t = c0.xyz * t.x + c1.xyz * t.y + c2.xyz * t.z;
-    Out.Normal = mul(gObjeto.modelo, float4(n, 0.0f)).xyz;
+    Out.Normal = normalParaOMundo(gObjeto.modelo, n);
     Out.Tangent = mul(gObjeto.modelo, float4(t, 0.0f)).xyz;
 
     Out.UV = unpack2Floats(In.UV);
