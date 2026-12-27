@@ -7,7 +7,7 @@
 // E outro shader, e nao um `if`, porque o LAYOUT de vertice e outro: juntas e
 // pesos sao 24 bytes a mais por vertice.
 
-#include "../../../../../The-Forge/Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "../../../Graphics/ShaderUtilities.h.fsl" // a partir do FSL: ver o TheForgeCommon.props
 
 #include "mesh.srt.h"
 

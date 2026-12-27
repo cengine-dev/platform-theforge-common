@@ -14,7 +14,7 @@
 
 // `decodeDir` e `unpackUnorm2x16` vem daqui. O caminho e o mesmo numero de
 // niveis do `defaults.h` no Shaders.list.
-#include "../../../../../The-Forge/Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "../../../Graphics/ShaderUtilities.h.fsl" // a partir do FSL: ver o TheForgeCommon.props
 
 #include "mesh.srt.h"
 

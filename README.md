@@ -49,6 +49,10 @@ Separar responsabilidades entre os projetos:
 - **Corrigido: quem nao usa esqueleto volta a linkar.** Na 0.24.0 o
   `TheForgeWindowManager.cpp` chamava o ozz mesmo sem `TheForgeCommonSkeleton`, e
   faltavam as libs. Agora o opt-in decide o que o casco compila.
+- **O casco compila de qualquer pasta.** Os shaders achavam o The-Forge por
+  `../../../../../The-Forge`, o que exigia os dois repos lado a lado. Agora o
+  caminho parte do proprio compilador de shaders, e o casco pode ser baixado por
+  tag para dentro do consumidor (`diorama`, degrau 09b).
 - **O conjunto `PerFrame` do `mesh.srt.h` ganhou o `gJuntas`.** Quem tem shader
   proprio sobre esse SRT recompila; o layout do `UniformeDoObjeto` cresceu 16
   bytes.

@@ -49,7 +49,7 @@
 // shader e Lambert. Poe-los na struct sem um BRDF que os leia seria enfeite.
 // Ver a task 12 do casco, secao "o que ficou de fora".
 
-#include "../../../../../The-Forge/Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "../../../Graphics/ShaderUtilities.h.fsl" // a partir do FSL: ver o TheForgeCommon.props
 
 #include "mesh.srt.h"
 

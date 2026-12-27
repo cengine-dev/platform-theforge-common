@@ -165,7 +165,13 @@
        listas homonimas usam o mesmo `.deps`, e a segunda conclui "em dia" e
        **retorna 0 sem gerar nada e sem imprimir nada**. O proprio The-Forge
        nomeia as dele distintamente (`AnimationShaders.list`, `FontShaders.list`)
-       — nao e estilo, e defesa. -->
+       — nao e estilo, e defesa.
+
+       Os `#include "../../../Graphics/..."` dos shaders NAO sao relativos a esta
+       pasta: o `fsl.py` poe `Common_3/Tools/ForgeShadingLanguage/includes` no
+       caminho de busca, e e de la que os tres niveis levam a `Common_3`. Assim o
+       casco compila de qualquer pasta. Ate a 0.24.0 o caminho exigia o The-Forge
+       como irmao deste repo, e o casco nao podia morar em `deps/`. -->
   <ItemGroup>
     <FSLShader Include="$(TheForgeCommonDir)Shaders\FSL\Shaders.list" />
   </ItemGroup>
