@@ -44,6 +44,10 @@ Separar responsabilidades entre os projetos:
 - **Corrigido: escala desigual nao torce mais a normal.** Um corpo achatado era
   iluminado como se nao fosse. Com escala uniforme a imagem nao muda. Escala
   negativa continua sem suporte.
+- **`forgemesh::unloadMesh` e `unloadMaterial`** (task 20). Podem ser chamadas no
+  meio do quadro: a memoria volta quando a GPU termina. O handle antigo deixa de
+  valer, e nunca passa a desenhar outra coisa. `Stats` ganhou `malhas`,
+  `materiais` e `esperandoGpu`.
 
 ### Novo na 0.25.0
 

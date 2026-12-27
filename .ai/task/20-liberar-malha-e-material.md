@@ -1,6 +1,6 @@
 # 20 - Liberar malha e material
 
-- **Status:** todo
+- **Status:** código pronto na 0.26.0 — falta ver a cena 4 do `diorama`
 - **Categoria:** Plataforma / 3D — **item de spec descartado em silencio**
 - **Registrada em:** 2026-09-07, na revisao do degrau 07 do `diorama`
 
@@ -60,6 +60,21 @@ devolve sem desenhar, calado. Com reaproveitamento, um handle liberado pode
 apontar para OUTRA malha — e ai o `draw` desenha a coisa errada em vez de nao
 desenhar nada. **Isso e pior do que o comportamento atual.**
 
+## Como foi resolvido (0.26.0)
+
+- **1. A vaga e reaproveitada**, com GERACAO no handle (`TabelaDeRecursos.h`, sem
+  The-Forge, testada no `diorama`).
+- **2. Fila de destruicao atrasada**, e nao `waitQueueIdle`: o recurso e solto
+  `frameCount` quadros depois. Nada para a GPU no meio do jogo.
+- **3. Handle liberado nao desenha outra coisa.** Malha: nao desenha e conta em
+  `Stats::dropped`. Material: fica o padrao.
+
+**O preco:** liberar e recarregar no mesmo quadro ocupa as vagas das duas cenas por
+dois quadros. `maxMeshes`/`maxMaterials` tem de comportar.
+
+**Fora:** o `forgeanim` ainda nao libera esqueleto nem clipe, so ator. Eles sao
+poucos, compartilhados e ficam na CPU; carregue uma vez.
+
 ## Criterios de Aceite
 
 1. `unloadMesh`/`unloadMaterial` liberam de verdade (medivel: contador de
@@ -67,4 +82,5 @@ desenhar nada. **Isso e pior do que o comportamento atual.**
 2. Liberar durante o quadro nao corrompe: ou espera, ou adia.
 3. Desenhar com handle liberado **nao desenha outra coisa** — e a propriedade que
    o reaproveitamento ameaca, e ela vale mais do que economizar slots.
-4. O `diorama` nao muda: ele carrega no `onEnter` e nao libera.
+4. O `diorama` nao muda: ele carrega no `onEnter` e nao libera. (Mudou depois: a
+   cena 4 existe para provar esta task.)

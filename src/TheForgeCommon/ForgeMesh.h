@@ -69,6 +69,7 @@
 
 #include "ForgeFrame.h"
 #include "ForgeMeshDesc.h"
+#include "TabelaDeRecursos.h"
 
 // O defaults.h do FSL TEM de vir antes do .srt.h: e ele que define as macros
 // (BEGIN_SRT_NO_AB, DECL_CBUFFER, SRT_SET_DESC...) que o lado C++ expande.
@@ -253,15 +254,15 @@ inline Geometry** gMalhas = NULL;
 // So nas malhas animadas: a pose de repouso inversa e o mapa "junta da malha ->
 // junta do esqueleto". NULL numa malha simples, e e assim que se distingue.
 inline GeometryData** gDadosDeSkin = NULL;
-inline uint32_t   gMalhaCount = 0;
+inline TabelaDeRecursos gVagasDeMalha; // o handle publico -> indice em `gMalhas`
 
 // Os materiais. O indice 0 do descriptor set e sempre o PADRAO (mapa de cor
 // branco 1x1, mapa de normal plano 1x1); os carregados vem depois. Por isso o
-// handle publico `h` mora no slot `h + 1`.
+// material da vaga `v` mora no slot `v + 1`.
 inline Texture** gTexturas = NULL; // 2 por material carregado
 inline Texture*       gCorPadrao = NULL;
 inline Texture*       gNormalPadrao = NULL;
-inline uint32_t       gMaterialCount = 0;
+inline TabelaDeRecursos gVagasDeMaterial;
 inline MaterialHandle gMaterialDoQuadro = kSemMaterial;
 
 // quadro em andamento
@@ -411,6 +412,36 @@ inline void ligarMaterial(const uint32_t slot, Texture* cor, Texture* normal)
 
 } // namespace detalhe
 
+namespace detalhe {
+
+inline void soltarMalha(const uint32_t vaga)
+{
+    if (gMalhas[vaga])
+    {
+        removeResource(gMalhas[vaga]);
+        gMalhas[vaga] = NULL;
+    }
+    if (gDadosDeSkin[vaga])
+    {
+        removeResource(gDadosDeSkin[vaga]);
+        gDadosDeSkin[vaga] = NULL;
+    }
+}
+
+inline void soltarMaterial(const uint32_t vaga)
+{
+    for (uint32_t i = vaga * 2u; i < vaga * 2u + 2u; ++i)
+    {
+        if (gTexturas[i])
+        {
+            removeResource(gTexturas[i]);
+            gTexturas[i] = NULL;
+        }
+    }
+}
+
+} // namespace detalhe
+
 // --- ciclo de vida (chamado pelo casco da plataforma) ---
 
 inline void init(Renderer* renderer, const MeshBatcherDesc& desc)
@@ -424,12 +455,13 @@ inline void init(Renderer* renderer, const MeshBatcherDesc& desc)
     }
     detalhe::gAlocado = true;
 
+    detalhe::gVagasDeMalha.iniciar(desc.maxMeshes);
+    detalhe::gVagasDeMaterial.iniciar(desc.maxMaterials);
+
     detalhe::gMalhas = (Geometry**)tf_calloc(desc.maxMeshes, sizeof(Geometry*));
     detalhe::gDadosDeSkin = (GeometryData**)tf_calloc(desc.maxMeshes, sizeof(GeometryData*));
-    detalhe::gMalhaCount = 0;
 
     detalhe::gTexturas = (Texture**)tf_calloc(desc.maxMaterials * 2u, sizeof(Texture*));
-    detalhe::gMaterialCount = 0;
 }
 
 inline void exit()
@@ -443,33 +475,24 @@ inline void exit()
     // As malhas sao liberadas aqui: quem chamou `loadMesh` durante a carga da
     // cena nao tem como saber a ordem de teardown do casco, e vazar Geometry no
     // fim do processo esconderia vazamento de verdade em ferramenta de leak.
-    for (uint32_t i = 0; i < detalhe::gMalhaCount; ++i)
+    //
+    // Todas as vagas, inclusive as que esperavam a GPU: o casco ja a deixou ociosa.
+    for (uint32_t i = 0; i < detalhe::gVagasDeMalha.capacidade(); ++i)
     {
-        if (detalhe::gMalhas[i])
-        {
-            removeResource(detalhe::gMalhas[i]);
-        }
-        if (detalhe::gDadosDeSkin[i])
-        {
-            removeResource(detalhe::gDadosDeSkin[i]);
-        }
+        detalhe::soltarMalha(i);
+    }
+    for (uint32_t i = 0; i < detalhe::gVagasDeMaterial.capacidade(); ++i)
+    {
+        detalhe::soltarMaterial(i);
     }
     tf_free(detalhe::gMalhas);
     tf_free(detalhe::gDadosDeSkin);
+    tf_free(detalhe::gTexturas);
     detalhe::gMalhas = NULL;
     detalhe::gDadosDeSkin = NULL;
-    detalhe::gMalhaCount = 0;
-
-    for (uint32_t i = 0; i < detalhe::gMaterialCount * 2u; ++i)
-    {
-        if (detalhe::gTexturas[i])
-        {
-            removeResource(detalhe::gTexturas[i]);
-        }
-    }
-    tf_free(detalhe::gTexturas);
     detalhe::gTexturas = NULL;
-    detalhe::gMaterialCount = 0;
+    detalhe::gVagasDeMalha.iniciar(0);
+    detalhe::gVagasDeMaterial.iniciar(0);
     detalhe::gRenderer = NULL;
     detalhe::gEnabled = false;
     detalhe::gAlocado = false;
@@ -592,7 +615,7 @@ inline void load(const ReloadDesc* reloadDesc, const TinyImageFormat colorFormat
         // padrao. A primeira versao deste laco nao fazia o fallback: era codigo
         // errado que nunca tinha rodado, porque hoje o `load` acontece antes de
         // qualquer `loadMaterial` e o laco fica vazio.
-        for (uint32_t i = 0; i < detalhe::gMaterialCount; ++i)
+        for (uint32_t i = 0; i < detalhe::gVagasDeMaterial.capacidade(); ++i)
         {
             Texture* cor = detalhe::gTexturas[i * 2u];
             Texture* normal = detalhe::gTexturas[i * 2u + 1u];
@@ -730,6 +753,11 @@ inline void begin(Cmd* cmd, const uint32_t frameIndex)
     {
         return;
     }
+    // O casco ja esperou a GPU terminar o quadro que usava este `frameIndex`: o
+    // que foi aposentado naquela epoca pode ser solto.
+    detalhe::gVagasDeMalha.passarQuadro(detalhe::soltarMalha);
+    detalhe::gVagasDeMaterial.passarQuadro(detalhe::soltarMaterial);
+
     detalhe::gCmd = cmd;
     detalhe::gFrameIndex = frameIndex;
     detalhe::gUsadas = 0;
@@ -756,9 +784,10 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
     {
         return kSemMalha;
     }
-    if (detalhe::gMalhaCount >= detalhe::gDesc.maxMeshes)
+    if (!detalhe::gVagasDeMalha.temVaga())
     {
-        LOGF(eERROR, "[forgemesh] maxMeshes (%u) estourado carregando '%s'", detalhe::gDesc.maxMeshes, binPath);
+        LOGF(eERROR, "[forgemesh] maxMeshes (%u) estourado carregando '%s' (%u ainda esperam a GPU)",
+             detalhe::gDesc.maxMeshes, binPath, detalhe::gVagasDeMalha.esperando());
         return kSemMalha;
     }
 
@@ -796,9 +825,10 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
         return kSemMalha;
     }
 
-    const Handle h = detalhe::gMalhaCount++;
-    detalhe::gMalhas[h] = geometria;
-    detalhe::gDadosDeSkin[h] = dados;
+    const Handle   h = detalhe::gVagasDeMalha.ocupar();
+    const uint32_t vaga = TabelaDeRecursos::vagaDe(h);
+    detalhe::gMalhas[vaga] = geometria;
+    detalhe::gDadosDeSkin[vaga] = dados;
 
     // **O passo, CONFERIDO e nao so registrado.** Ele sai do LAYOUT pedido, e
     // nao do arquivo, entao ele nao detecta o desencontro descrito em
@@ -863,9 +893,10 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
         LOGF(eERROR, "[forgemesh] loadMaterial antes do load() do casco - carregue material no onEnter da cena");
         return kSemMaterial;
     }
-    if (detalhe::gMaterialCount >= detalhe::gDesc.maxMaterials)
+    if (!detalhe::gVagasDeMaterial.temVaga())
     {
-        LOGF(eERROR, "[forgemesh] maxMaterials (%u) estourado", detalhe::gDesc.maxMaterials);
+        LOGF(eERROR, "[forgemesh] maxMaterials (%u) estourado (%u ainda esperam a GPU)", detalhe::gDesc.maxMaterials,
+             detalhe::gVagasDeMaterial.esperando());
         return kSemMaterial;
     }
 
@@ -891,12 +922,13 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
         return textura;
     };
 
-    const MaterialHandle h = detalhe::gMaterialCount++;
+    const MaterialHandle h = detalhe::gVagasDeMaterial.ocupar();
+    const uint32_t       vaga = TabelaDeRecursos::vagaDe(h);
     Texture*             cor = carregar(material.baseColorPath, true);
     Texture*             normal = carregar(material.normalPath, false);
 
-    detalhe::gTexturas[h * 2u] = cor;
-    detalhe::gTexturas[h * 2u + 1u] = normal;
+    detalhe::gTexturas[vaga * 2u] = cor;
+    detalhe::gTexturas[vaga * 2u + 1u] = normal;
     // O FATOR vai para o constant buffer DO MATERIAL, uma vez, na carga (task
     // 18). Ate a 0.22.1 ele era reescrito a cada desenho, dentro do buffer do
     // objeto: dois corpos com o mesmo material escreviam o mesmo numero duas
@@ -904,24 +936,42 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
     UniformeDoMaterial uniforme = {};
     uniforme.baseColor = float4(material.baseColorFactor[0], material.baseColorFactor[1],
                                 material.baseColorFactor[2], 1.0f);
-    detalhe::escreverCb(detalhe::gCbDoMaterial[h + 1u], uniforme);
+    detalhe::escreverCb(detalhe::gCbDoMaterial[vaga + 1u], uniforme);
 
-    detalhe::ligarMaterial(h + 1u, cor ? cor : detalhe::gCorPadrao, normal ? normal : detalhe::gNormalPadrao);
+    detalhe::ligarMaterial(vaga + 1u, cor ? cor : detalhe::gCorPadrao, normal ? normal : detalhe::gNormalPadrao);
 
-    LOGF(eINFO, "[forgemesh] material %u: cor='%s'%s normal='%s'%s", h,
+    LOGF(eINFO, "[forgemesh] material %u: cor='%s'%s normal='%s'%s", vaga,
          material.baseColorPath ? material.baseColorPath : "(padrao)", cor ? "" : " [FALTOU]",
          material.normalPath ? material.normalPath : "(padrao)", normal ? "" : " [FALTOU]");
     return h;
 }
 
+/// Libera uma malha. **EXPERIMENTAL** (cengine, ADR 0004).
+///
+/// Pode ser chamada a qualquer momento, inclusive depois de desenhar a malha neste
+/// quadro. O handle deixa de valer na hora: desenhar com ele nao desenha nada e
+/// conta em `Stats::dropped`. **A memoria e a vaga voltam `frameCount` quadros
+/// depois**, quando a GPU terminou: quem libera uma cena e carrega outra no mesmo
+/// quadro precisa de `maxMeshes` para as duas.
+///
+/// Handle invalido ou ja liberado nao faz nada.
+inline void unloadMesh(const Handle h) { detalhe::gVagasDeMalha.aposentar(h, detalhe::gDesc.frameCount); }
+
+/// Libera um material e as texturas dele. As regras sao as do `unloadMesh`, menos
+/// uma: o corpo desenhado com o handle antigo aparece, com o material padrao.
+inline void unloadMaterial(const MaterialHandle h)
+{
+    detalhe::gVagasDeMaterial.aposentar(h, detalhe::gDesc.frameCount);
+}
+
 /// Numero de vertices de uma malha carregada (0 para handle invalido).
 [[nodiscard]] inline uint32_t vertexCount(const Handle h)
 {
-    if (!detalhe::gEnabled || h >= detalhe::gMalhaCount)
+    if (!detalhe::gVagasDeMalha.vale(h))
     {
         return 0;
     }
-    return detalhe::gMalhas[h]->mVertexCount;
+    return detalhe::gMalhas[TabelaDeRecursos::vagaDe(h)]->mVertexCount;
 }
 
 // --- desenho (modo imediato, dentro do quadro) ---
@@ -999,7 +1049,7 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
     {
         return;
     }
-    if (h >= detalhe::gMalhaCount)
+    if (!detalhe::gVagasDeMalha.vale(h))
     {
         // **Nao e no-op: e um corpo que sumiu.** O caminho normal para chegar
         // aqui e um `loadMesh` que falhou e devolveu `kSemMalha` -- e a cena
@@ -1012,14 +1062,14 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
         // porque a pergunta que o consumidor faz e uma so: *sumiu alguma coisa?*
         if (!detalhe::gHandleInvalidoLogado)
         {
-            LOGF(eWARNING, "[forgemesh] draw com malha invalida (%u de %u carregadas) - o loadMesh falhou?", h,
-                 detalhe::gMalhaCount);
+            LOGF(eWARNING, "[forgemesh] draw com malha invalida (0x%x) - o loadMesh falhou, ou ela ja foi liberada?", h);
             detalhe::gHandleInvalidoLogado = true;
         }
         ++detalhe::gCurrent.dropped;
         return;
     }
-    if (material != kSemMaterial && material >= detalhe::gMaterialCount)
+    const bool temMaterial = detalhe::gVagasDeMaterial.vale(material);
+    if (material != kSemMaterial && !temMaterial)
     {
         // Material invalido NAO dropa o desenho: o corpo aparece com o material
         // padrao, que e uma imagem util. Mas ele tem de se distinguir de
@@ -1027,8 +1077,7 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
         // uma cor levemente diferente e mais nada.
         if (!detalhe::gMaterialInvalidoLogado)
         {
-            LOGF(eWARNING, "[forgemesh] draw com material invalido (%u de %u carregados) - fica o padrao", material,
-                 detalhe::gMaterialCount);
+            LOGF(eWARNING, "[forgemesh] draw com material invalido (0x%x) - fica o padrao", material);
             detalhe::gMaterialInvalidoLogado = true;
         }
     }
@@ -1046,7 +1095,8 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
     // ---- as juntas (task 14) ----
     //
     // Antes de gastar a instancia: um corpo que nao coube nao ocupa lugar.
-    const GeometryData* skin = detalhe::gDadosDeSkin[h];
+    const uint32_t      vaga = TabelaDeRecursos::vagaDe(h);
+    const GeometryData* skin = detalhe::gDadosDeSkin[vaga];
     const Variante      variante = skin ? kComEsqueleto : kSimples;
     const uint32_t      primeiraJunta = detalhe::gJuntasUsadas;
     if (skin)
@@ -1131,10 +1181,9 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
     // O FATOR e escrito no `loadMaterial`, e nao aqui: ele muda quando o
     // material muda, e nao quando um corpo e desenhado. Era essa a mistura de
     // cadencias que a task 18 desfez.
-    const bool     temMaterial = material < detalhe::gMaterialCount;
-    const uint32_t slotDoMaterial = temMaterial ? (material + 1u) : 0u;
+    const uint32_t slotDoMaterial = temMaterial ? (TabelaDeRecursos::vagaDe(material) + 1u) : 0u;
 
-    Geometry* g = detalhe::gMalhas[h];
+    Geometry* g = detalhe::gMalhas[vaga];
     cmdBindPipeline(detalhe::gCmd, detalhe::gPipelines[variante]);
     cmdBindDescriptorSet(detalhe::gCmd, detalhe::gFrameIndex, detalhe::gConjuntoDoQuadro);
 
@@ -1173,7 +1222,8 @@ inline void drawSkinned(const Handle h, const mat4& model, const mat4* juntas, c
 {
     // Um corpo na pose de repouso parece um personagem parado. Os dois jeitos de
     // cair nela sem querer tem de falar.
-    const bool malhaSimples = detalhe::gEnabled && h < detalhe::gMalhaCount && detalhe::gDadosDeSkin[h] == NULL;
+    const bool malhaSimples =
+        detalhe::gVagasDeMalha.vale(h) && detalhe::gDadosDeSkin[TabelaDeRecursos::vagaDe(h)] == NULL;
     if (detalhe::gEnabled && (malhaSimples || juntas == NULL) && !detalhe::gSkinInvalidoLogado)
     {
         LOGF(eWARNING, "[forgemesh] drawSkinned %s - fica a pose de repouso",
@@ -1189,6 +1239,9 @@ inline Stats lastFrameStats()
     // ja devolve um teto valido em vez de zero. Mesma escolha do forgeline.
     Stats stats = detalhe::gLastFrame;
     stats.instanceCapacity = detalhe::gDesc.maxInstances;
+    stats.malhas = detalhe::gVagasDeMalha.vivos();
+    stats.materiais = detalhe::gVagasDeMaterial.vivos();
+    stats.esperandoGpu = detalhe::gVagasDeMalha.esperando() + detalhe::gVagasDeMaterial.esperando();
     return stats;
 }
 

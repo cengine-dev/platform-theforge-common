@@ -142,6 +142,12 @@ struct Stats
     uint32_t dropped = 0; // objetos perdidos por lote cheio
     uint32_t instanceCapacity = 0;
     uint32_t juntas = 0; // matrizes de junta gastas pelos corpos animados
+
+    // De AGORA, e nao do quadro anterior: quantos recursos estao carregados, e
+    // quantos ja foram liberados e esperam a GPU terminar de usa-los.
+    uint32_t malhas = 0;
+    uint32_t materiais = 0;
+    uint32_t esperandoGpu = 0;
 };
 
 } // namespace forgemesh
