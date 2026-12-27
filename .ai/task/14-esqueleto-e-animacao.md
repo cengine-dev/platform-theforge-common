@@ -1,6 +1,6 @@
 # 14 - Esqueleto e animacao, com skinning na GPU
 
-- **Status:** em andamento — **item 4 do escopo ENTREGUE na 0.24.0** (`ForgeSkeleton.h`); faltam 1, 2 e 3
+- **Status:** **done** — item 4 na 0.24.0, itens 1 a 3 na 0.25.0 (2026-12-27), validados pelo degrau 09 do `diorama`
 - **Categoria:** Plataforma (a ultima do pipeline, e a mais cara)
 - **Registrada em:** 2026-09-03
 - **Depende de:** task 11 (obrigatoriamente)
@@ -78,6 +78,19 @@ Nao houve conflito porque o esqueleto **quer** desenhar sem profundidade de
 qualquer jeito (ele mora dentro da malha). Mas a coincidencia e sorte, e fica
 registrada: **um modulo de terceiro pode trazer uma convencao de Z junto, e ela
 nao aparece em assinatura nenhuma.**
+
+## O que os itens 1 a 3 decidiram (0.25.0)
+
+- **O `forgemesh` nao carrega clipe**, ao contrario do que o item 1 dizia. Ele
+  recebe matrizes; quem carrega e amostra e o `ForgeAnimation.h`. Uma pose vinda
+  de outro lugar usa o mesmo `drawSkinned`.
+- **Um buffer de juntas por quadro, e nao por objeto.** Cada objeto guarda o
+  indice da primeira junta dele.
+- **Os pesos da transicao sao nossos.** O `CROSS_DISSOLVE` do The-Forge percorre
+  os clipes na ordem do registro, e passaria por um terceiro no caminho.
+- **A pergunta sobre o `cengine::anim`, respondida: e diferente.** O tempo aqui e
+  do `ClipController`, que o amostrador do ozz exige. Extrair daria uma segunda
+  copia do mesmo relogio.
 
 ## O que a cengine PODE ganhar aqui, e o que nao pode
 

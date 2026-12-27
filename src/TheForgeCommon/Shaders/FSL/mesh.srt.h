@@ -103,11 +103,23 @@ STRUCT(UniformeDoObjeto)
     // nao-uniforme torceria a normal -- e ai esta struct ganha um campo, e nao
     // um remendo no shader.
     DATA(float4x4, modelo, None);
+
+    // `x` = o indice da PRIMEIRA junta deste objeto no `gJuntas`. So o
+    // `mesh_skin.vert` le. `yzw` completam os 16 bytes.
+    DATA(uint4, juntas, None);
 };
 
 BEGIN_SRT_NO_AB(MeshSrtData)
     BEGIN_SRT_SET(PerFrame)
         DECL_CBUFFER(PerFrame, CBUFFER(UniformeDoQuadro), gQuadro)
+        // As matrizes de junta de TODOS os corpos animados do quadro, uma atras
+        // da outra (task 14). Um buffer por quadro, e nao um por objeto: o que
+        // cada objeto guarda e o indice da primeira.
+        //
+        // `float4` (quatro COLUNAS por junta) e nao `float4x4`: a ordem de uma
+        // matriz dentro de um buffer estruturado depende de flag de compilador
+        // e de API, e transposta ela deforma de um jeito plausivel.
+        DECL_BUFFER(PerFrame, Buffer(float4), gJuntas)
     END_SRT_SET(PerFrame)
 
     // **Nao ha sampler declarado**: o `defaults.h` ja publica onze samplers

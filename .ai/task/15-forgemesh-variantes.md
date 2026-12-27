@@ -1,6 +1,6 @@
 # 15 - forgemesh: variantes, e um layout de vertice SO
 
-- **Status:** **15a done (0.20.1)** — 2026-09-06. **15b todo**, esperando a task 12
+- **Status:** **done** — 15a na 0.20.1 (2026-09-06), 15b na 0.25.0 (2026-12-27)
 - **Categoria:** Plataforma / 3D — **divida da task 11**
 - **Registrada em:** 2026-09-06, na revisao do degrau 05 do `diorama`
 - **Bloqueia:** tasks 12 e 14
@@ -179,3 +179,9 @@ layout de verdade (`JOINTS` e `WEIGHTS`) e exige outro vertex shader.
 Ou seja: a 15b deixou de ser "uma maquina de variantes" e virou "duas variantes".
 Vale reavaliar se um `enum` com dois valores merece maquinaria, ou se dois
 pipelines nomeados bastam -- **e essa pergunta so se responde fazendo a task 14**.
+
+## A 14 respondeu (0.25.0)
+
+Um `enum` com dois valores e um pipeline por valor, criados num laco. Sem
+maquinaria: o unico eixo e o esqueleto, e quem escolhe a variante e a malha
+(`loadMesh` ou `loadSkinnedMesh`), nao quem desenha.

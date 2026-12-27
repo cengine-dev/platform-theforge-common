@@ -125,6 +125,7 @@ inline int     gPontosDeOsso = 0;
 inline bool gCarregado = false; // o rig esta na memoria
 inline bool gPronto = false;    // o batcher tem pipeline
 inline bool gVisivel = true;
+inline bool gPosado = false; // o `setPose` manda; senao, a pose de repouso
 
 inline Cmd*     gCmd = NULL;
 inline uint32_t gFrameIndex = 0;
@@ -444,8 +445,37 @@ inline void setRootTransform(const mat4& raiz)
     detalhe::gRaiz = raiz;
     if (detalhe::gCarregado)
     {
-        detalhe::gObjeto.ComputeBindPose(raiz);
+        if (detalhe::gPosado)
+        {
+            detalhe::gObjeto.ComputePose(raiz);
+        }
+        else
+        {
+            detalhe::gObjeto.ComputeBindPose(raiz);
+        }
     }
+}
+
+/// Mostra a pose de um ator em vez da de repouso (task 14).
+///
+/// `juntas` sao as matrizes em espaco de MODELO (`forgeanim::jointMatrices`).
+/// NULL volta para a pose de repouso. Quantidade diferente da do esqueleto e
+/// recusada: seria a pose de outro rig.
+inline void setPose(const mat4* juntas, const uint32_t quantas)
+{
+    if (!detalhe::gCarregado)
+    {
+        return;
+    }
+    detalhe::gPosado = juntas != NULL && quantas == detalhe::gRig.mNumJoints;
+    if (detalhe::gPosado)
+    {
+        for (uint32_t i = 0; i < quantas; ++i)
+        {
+            detalhe::gObjeto.mJointModelMats[i] = juntas[i];
+        }
+    }
+    setRootTransform(detalhe::gRaiz);
 }
 
 /// `viewProj` e a mesma matriz que vai ao `forgemesh::setCamera`; `vista` e a

@@ -26,6 +26,10 @@
 #include "mesh.vert.fsl"
 #end
 
+#vert mesh_skin.vert
+#include "mesh_skin.vert.fsl"
+#end
+
 #frag mesh.frag
 #include "mesh.frag.fsl"
 #end

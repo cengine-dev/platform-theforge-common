@@ -115,18 +115,21 @@ inline constexpr TinyImageFormat kFormatoEmpacotado = TinyImageFormat_R32_UINT;
 
 /// A variante de um pipeline de malha.
 ///
-/// **Hoje tem um valor so, e isso e deliberado.** A task 12 (material e textura)
-/// e a 14 (skinning) e que definem os eixos de verdade — e a propria task 12 ja
-/// sugere que textura pode NAO ser variante de shader, e sim um uniforme
-/// (*"material sem mapa e um valor constante, nao um erro"*). Desenhar o enum
-/// antes do segundo caso seria projetar contra um requisito imaginado.
-///
-/// O que a task 15a entrega e o LUGAR onde a variante vai caber, mais o fim da
-/// duplicacao que existia. A 15b preenche.
+/// O unico eixo que existe e o esqueleto (task 14), porque so ele muda o LAYOUT
+/// de vertice. Textura nao e variante: sem mapa, o mapa e um padrao (task 12).
 enum Variante : uint32_t
 {
     kSimples = 0,
+    kComEsqueleto,
+    kVariantes,
 };
+
+/// O passo do vertice de cada variante. A animada soma 4 indices de junta de 16
+/// bits e 4 pesos `float` -- os formatos em que a `-pgltf` os grava.
+[[nodiscard]] inline constexpr uint32_t passoDe(const uint32_t variante)
+{
+    return variante == kComEsqueleto ? kPassoEsperado + 4u * sizeof(uint16_t) + 4u * sizeof(float) : kPassoEsperado;
+}
 
 /// **A UNICA definicao de layout de vertice deste modulo** (task 15a).
 ///
@@ -142,21 +145,17 @@ enum Variante : uint32_t
 /// `normalize()` devolvendo NaN, alvo UNORM grampeando em zero. Duas copias de
 /// uma decisao que precisa ser uma so e esse defeito esperando acontecer.
 ///
-/// O parametro `variante` existe hoje com um valor so. **Ele e o lugar onde a
-/// task 15b vai caber** — os eixos de verdade (textura? esqueleto? uniforme em
-/// vez de variante?) sao definidos pela task 12, e desenha-los antes dela seria
-/// projetar contra um requisito imaginado.
+/// A variante animada ACRESCENTA dois atributos no fim; os quatro primeiros sao
+/// os mesmos, no mesmo lugar.
 [[nodiscard]] inline VertexLayout layoutDe(const uint32_t variante)
 {
-    (void)variante; // 15b: e por aqui que a variante escolhe atributos
-
     VertexLayout layout = {};
     layout.mBindingCount = 1;
     // O PASSO, explicito. O irmao `forgesprite` sempre o declarou; aqui ele
     // ficava zero, e zero significa "loader, deduza". Deduzir da o mesmo numero
     // hoje -- e e mais uma decisao morando implicita num modulo cujo defeito
     // assinatura e justamente layout que nao bate com o arquivo.
-    layout.mBindings[0].mStride = 3 * sizeof(float) + 3 * sizeof(uint32_t);
+    layout.mBindings[0].mStride = passoDe(variante);
     layout.mAttribCount = 4;
 
     layout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
@@ -194,6 +193,23 @@ enum Variante : uint32_t
     layout.mAttribs[3].mLocation = 3;
     layout.mAttribs[3].mOffset = 3 * sizeof(float) + 2 * sizeof(uint32_t);
 
+    if (variante == kComEsqueleto)
+    {
+        layout.mAttribCount = 6;
+
+        layout.mAttribs[4].mSemantic = SEMANTIC_JOINTS;
+        layout.mAttribs[4].mFormat = TinyImageFormat_R16G16B16A16_UINT;
+        layout.mAttribs[4].mBinding = 0;
+        layout.mAttribs[4].mLocation = 4;
+        layout.mAttribs[4].mOffset = kPassoEsperado;
+
+        layout.mAttribs[5].mSemantic = SEMANTIC_WEIGHTS;
+        layout.mAttribs[5].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
+        layout.mAttribs[5].mBinding = 0;
+        layout.mAttribs[5].mLocation = 5;
+        layout.mAttribs[5].mOffset = kPassoEsperado + 4 * sizeof(uint16_t);
+    }
+
     return layout;
 }
 
@@ -213,8 +229,8 @@ inline bool gEnabled = false;
 /// caminho que menos se olha.
 inline bool gAlocado = false;
 
-inline Shader*   gShader = NULL;
-inline Pipeline* gPipeline = NULL;
+inline Shader*   gShaders[kVariantes] = {};
+inline Pipeline* gPipelines[kVariantes] = {};
 
 // **Um conjunto por FREQUENCIA** (task 18). Ate a 0.22.1 havia um so, chamado
 // `PerFrame` e ligado por DESENHO, carregando as tres cadencias juntas.
@@ -225,6 +241,8 @@ inline DescriptorSet* gConjuntoDoObjeto = NULL;  // a modelo: frameCount x maxIn
 inline Buffer** gCbDoQuadro = NULL;    // frameCount
 inline Buffer** gCbDoMaterial = NULL;  // maxMaterials + 1
 inline Buffer** gCbDoObjeto = NULL;    // frameCount x maxInstances
+inline Buffer** gBufDeJuntas = NULL;   // frameCount, com maxJuntas matrizes cada
+inline uint32_t gJuntasUsadas = 0;     // neste quadro
 
 // O `PerFrame` e escrito UMA vez por quadro, no primeiro `draw`. Ver o
 // comentario do `draw` sobre por que isso vira um contrato para a cena.
@@ -232,6 +250,9 @@ inline bool gQuadroEscrito = false;
 inline bool gAvisouSetterTardio = false;
 
 inline Geometry** gMalhas = NULL;
+// So nas malhas animadas: a pose de repouso inversa e o mapa "junta da malha ->
+// junta do esqueleto". NULL numa malha simples, e e assim que se distingue.
+inline GeometryData** gDadosDeSkin = NULL;
 inline uint32_t   gMalhaCount = 0;
 
 // Os materiais. O indice 0 do descriptor set e sempre o PADRAO (mapa de cor
@@ -254,6 +275,8 @@ inline bool     gOverflowLogged = false;
 // EXECUCAO, porque `draw` acontece 60 vezes por segundo. Quem conta e o
 // `Stats::dropped`, que e por quadro.
 inline bool gHandleInvalidoLogado = false;
+inline bool gSkinInvalidoLogado = false;
+inline bool gJuntasEstouradasLogado = false;
 inline bool gMaterialInvalidoLogado = false;
 
 // A luz do quadro. Vale ate a proxima chamada de `setLight`/`setAmbient`, como
@@ -366,6 +389,13 @@ inline void escreverCb(Buffer* destino, const T& dado)
     endUpdateResource(&atualizacao);
 }
 
+/// Quantas matrizes o buffer de juntas tem. Com o skinning desligado sobra UMA:
+/// o descritor existe nos dois shaders, e descritor sem recurso nao se liga.
+inline uint32_t capacidadeDeJuntas()
+{
+    return (gDesc.skinning && gDesc.maxJuntas > 0) ? gDesc.maxJuntas : 1u;
+}
+
 /// Liga os dois mapas e o fator de um slot do descriptor set de material.
 inline void ligarMaterial(const uint32_t slot, Texture* cor, Texture* normal)
 {
@@ -395,6 +425,7 @@ inline void init(Renderer* renderer, const MeshBatcherDesc& desc)
     detalhe::gAlocado = true;
 
     detalhe::gMalhas = (Geometry**)tf_calloc(desc.maxMeshes, sizeof(Geometry*));
+    detalhe::gDadosDeSkin = (GeometryData**)tf_calloc(desc.maxMeshes, sizeof(GeometryData*));
     detalhe::gMalhaCount = 0;
 
     detalhe::gTexturas = (Texture**)tf_calloc(desc.maxMaterials * 2u, sizeof(Texture*));
@@ -418,9 +449,15 @@ inline void exit()
         {
             removeResource(detalhe::gMalhas[i]);
         }
+        if (detalhe::gDadosDeSkin[i])
+        {
+            removeResource(detalhe::gDadosDeSkin[i]);
+        }
     }
     tf_free(detalhe::gMalhas);
+    tf_free(detalhe::gDadosDeSkin);
     detalhe::gMalhas = NULL;
+    detalhe::gDadosDeSkin = NULL;
     detalhe::gMalhaCount = 0;
 
     for (uint32_t i = 0; i < detalhe::gMaterialCount * 2u; ++i)
@@ -465,7 +502,12 @@ inline void load(const ReloadDesc* reloadDesc, const TinyImageFormat colorFormat
         ShaderLoadDesc shaderDesc = {};
         shaderDesc.mVert.pFileName = "mesh.vert";
         shaderDesc.mFrag.pFileName = "mesh.frag";
-        addShader(detalhe::gRenderer, &shaderDesc, &detalhe::gShader);
+        addShader(detalhe::gRenderer, &shaderDesc, &detalhe::gShaders[kSimples]);
+        if (detalhe::gDesc.skinning)
+        {
+            shaderDesc.mVert.pFileName = "mesh_skin.vert"; // o fragment e o mesmo
+            addShader(detalhe::gRenderer, &shaderDesc, &detalhe::gShaders[kComEsqueleto]);
+        }
 
         const uint32_t quadros = detalhe::gDesc.frameCount;
         const uint32_t materiais = detalhe::gDesc.maxMaterials + 1u; // +1 = o padrao
@@ -479,6 +521,24 @@ inline void load(const ReloadDesc* reloadDesc, const TinyImageFormat colorFormat
         addDescriptorSet(detalhe::gRenderer, &quadroDesc, &detalhe::gConjuntoDoQuadro);
         detalhe::gCbDoQuadro =
             detalhe::criarConstantBuffers(quadros, sizeof(UniformeDoQuadro), "ForgeMesh CB quadro");
+
+        detalhe::gBufDeJuntas = (Buffer**)tf_calloc(quadros, sizeof(Buffer*));
+        for (uint32_t i = 0; i < quadros; ++i)
+        {
+            const uint32_t colunas = detalhe::capacidadeDeJuntas() * 4u;
+            BufferLoadDesc juntas = {};
+            juntas.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
+            juntas.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+            juntas.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+            juntas.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+            juntas.mDesc.mFirstElement = 0;
+            juntas.mDesc.mElementCount = colunas;
+            juntas.mDesc.mStructStride = sizeof(vec4);
+            juntas.mDesc.mSize = (uint64_t)colunas * sizeof(vec4);
+            juntas.mDesc.pName = "ForgeMesh juntas";
+            juntas.ppBuffer = &detalhe::gBufDeJuntas[i];
+            addResource(&juntas, NULL);
+        }
 
         // ---- PerDraw: a matriz de modelo, uma por (quadro x instancia) ----
         DescriptorSetDesc objetoDesc = SRT_SET_DESC(MeshSrtData, PerDraw, trechos, 0);
@@ -496,10 +556,12 @@ inline void load(const ReloadDesc* reloadDesc, const TinyImageFormat colorFormat
 
         for (uint32_t i = 0; i < quadros; ++i)
         {
-            DescriptorData p = {};
-            p.mIndex = SRT_RES_IDX(MeshSrtData, PerFrame, gQuadro);
-            p.ppBuffers = &detalhe::gCbDoQuadro[i];
-            updateDescriptorSet(detalhe::gRenderer, i, detalhe::gConjuntoDoQuadro, 1, &p);
+            DescriptorData p[2] = {};
+            p[0].mIndex = SRT_RES_IDX(MeshSrtData, PerFrame, gQuadro);
+            p[0].ppBuffers = &detalhe::gCbDoQuadro[i];
+            p[1].mIndex = SRT_RES_IDX(MeshSrtData, PerFrame, gJuntas);
+            p[1].ppBuffers = &detalhe::gBufDeJuntas[i];
+            updateDescriptorSet(detalhe::gRenderer, i, detalhe::gConjuntoDoQuadro, 2, p);
         }
         for (uint32_t i = 0; i < trechos; ++i)
         {
@@ -569,10 +631,6 @@ inline void load(const ReloadDesc* reloadDesc, const TinyImageFormat colorFormat
         // TheForgeDepthDesc::clearDepth -- e uma decisao em tres lugares.
         profundidade.mDepthFunc = CMP_LEQUAL;
 
-        // Sem `const`: o `GraphicsPipelineDesc::pVertexLayout` e um ponteiro
-        // NAO-const, ao contrario do `GeometryLoadDesc::pVertexLayout` da carga.
-        VertexLayout layout = layoutDe(kSimples);
-
         PipelineDesc desc = {};
         desc.mType = PIPELINE_TYPE_GRAPHICS;
         // Os TRES conjuntos, cada um na sua cadencia (task 18). O primeiro
@@ -588,11 +646,21 @@ inline void load(const ReloadDesc* reloadDesc, const TinyImageFormat colorFormat
         grafico.mSampleCount = sampleCount;
         grafico.mSampleQuality = sampleQuality;
         grafico.mDepthStencilFormat = depthFormat;
-        grafico.pShaderProgram = detalhe::gShader;
-        grafico.pVertexLayout = &layout;
         grafico.pRasterizerState = &rasterizador;
         grafico.pDepthState = &profundidade;
-        addPipeline(detalhe::gRenderer, &desc, &detalhe::gPipeline);
+        for (uint32_t v = 0; v < kVariantes; ++v)
+        {
+            if (detalhe::gShaders[v] == NULL)
+            {
+                continue; // skinning desligado
+            }
+            // Sem `const`: o `GraphicsPipelineDesc::pVertexLayout` e um ponteiro
+            // NAO-const, ao contrario do da carga.
+            VertexLayout layout = layoutDe(v);
+            grafico.pVertexLayout = &layout;
+            grafico.pShaderProgram = detalhe::gShaders[v];
+            addPipeline(detalhe::gRenderer, &desc, &detalhe::gPipelines[v]);
+        }
     }
 }
 
@@ -605,10 +673,13 @@ inline void unload(const ReloadDesc* reloadDesc)
 
     if (reloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
     {
-        if (detalhe::gPipeline)
+        for (Pipeline*& pipeline : detalhe::gPipelines)
         {
-            removePipeline(detalhe::gRenderer, detalhe::gPipeline);
-            detalhe::gPipeline = NULL;
+            if (pipeline)
+            {
+                removePipeline(detalhe::gRenderer, pipeline);
+                pipeline = NULL;
+            }
         }
     }
 
@@ -616,6 +687,7 @@ inline void unload(const ReloadDesc* reloadDesc)
     {
         const uint32_t trechos = detalhe::gDesc.frameCount * detalhe::gDesc.maxInstances;
         detalhe::liberarConstantBuffers(detalhe::gCbDoQuadro, detalhe::gDesc.frameCount);
+        detalhe::liberarConstantBuffers(detalhe::gBufDeJuntas, detalhe::gDesc.frameCount);
         detalhe::liberarConstantBuffers(detalhe::gCbDoObjeto, trechos);
         detalhe::liberarConstantBuffers(detalhe::gCbDoMaterial, detalhe::gDesc.maxMaterials + 1u);
 
@@ -641,10 +713,13 @@ inline void unload(const ReloadDesc* reloadDesc)
             removeResource(detalhe::gNormalPadrao);
             detalhe::gNormalPadrao = NULL;
         }
-        if (detalhe::gShader)
+        for (Shader*& shader : detalhe::gShaders)
         {
-            removeShader(detalhe::gRenderer, detalhe::gShader);
-            detalhe::gShader = NULL;
+            if (shader)
+            {
+                removeShader(detalhe::gRenderer, shader);
+                shader = NULL;
+            }
         }
     }
 }
@@ -658,6 +733,7 @@ inline void begin(Cmd* cmd, const uint32_t frameIndex)
     detalhe::gCmd = cmd;
     detalhe::gFrameIndex = frameIndex;
     detalhe::gUsadas = 0;
+    detalhe::gJuntasUsadas = 0;
     detalhe::gQuadroEscrito = false;
 
     detalhe::gLastFrame = detalhe::gCurrent;
@@ -668,14 +744,13 @@ inline void end() { detalhe::gCmd = NULL; }
 
 // --- carga de malha (chamada pela CENA, fora do quadro) ---
 
-/// Carrega um `.bin` do `AssetPipelineCmd`, relativo ao `RD_MESHES` do
-/// PathStatement do jogo.
-///
-/// **Sem `GEOMETRY_LOAD_FLAG_SHADOWED`** -- e essa ausencia e o ponto da task.
+namespace detalhe {
+
+/// **Sem `GEOMETRY_LOAD_FLAG_SHADOWED`** -- e essa ausencia e o ponto da task 11.
 /// A flag existe para trazer uma copia de volta para a CPU; pedi-la significa
 /// que alguem vai mexer nos vertices por conta propria, que e exatamente o que
 /// esta ponte torna desnecessario.
-[[nodiscard]] inline Handle loadMesh(const char* binPath)
+inline Handle carregarMalha(const char* binPath, const Variante variante)
 {
     if (!detalhe::gEnabled)
     {
@@ -690,10 +765,12 @@ inline void end() { detalhe::gCmd = NULL; }
     // **O MESMO layout que montou o pipeline** (task 15a). Ele diz ao loader
     // como ARRUMAR o dado na GPU, e o loader converte o que estiver no arquivo;
     // pedir um arranjo diferente do que o pipeline espera nao da erro, da lixo.
-    const VertexLayout layout = layoutDe(kSimples);
+    const VertexLayout layout = layoutDe(variante);
 
     Geometry*        geometria = NULL;
+    GeometryData*    dados = NULL;
     GeometryLoadDesc desc = {};
+    desc.ppGeometryData = (variante == kComEsqueleto) ? &dados : NULL;
     desc.pFileName = binPath;
     desc.pVertexLayout = &layout;
     desc.ppGeometry = &geometria;
@@ -706,9 +783,22 @@ inline void end() { detalhe::gCmd = NULL; }
         LOGF(eERROR, "[forgemesh] '%s' nao carregou", binPath);
         return kSemMalha;
     }
+    if (variante == kComEsqueleto && (dados == NULL || dados->mJointCount == 0))
+    {
+        // Sem este aviso os pesos chegariam zerados, todo vertice iria para a
+        // origem e a malha sumiria.
+        LOGF(eERROR, "[forgemesh] '%s' nao tem juntas - use loadMesh, ou exporte com o esqueleto", binPath);
+        if (dados)
+        {
+            removeResource(dados);
+        }
+        removeResource(geometria);
+        return kSemMalha;
+    }
 
     const Handle h = detalhe::gMalhaCount++;
     detalhe::gMalhas[h] = geometria;
+    detalhe::gDadosDeSkin[h] = dados;
 
     // **O passo, CONFERIDO e nao so registrado.** Ele sai do LAYOUT pedido, e
     // nao do arquivo, entao ele nao detecta o desencontro descrito em
@@ -717,15 +807,35 @@ inline void end() { detalhe::gCmd = NULL; }
     //
     // A pergunta que pega esta classe e sempre *"o que este numero DEVERIA
     // ser?"*, e ela so protege se alguem a fizer.
-    if (geometria->mVertexStrides[0] != kPassoEsperado)
+    if (geometria->mVertexStrides[0] != passoDe(variante))
     {
         LOGF(eERROR, "[forgemesh] '%s': passo %u B, esperado %u B - o layout e o shader divergiram", binPath,
-             geometria->mVertexStrides[0], kPassoEsperado);
+             geometria->mVertexStrides[0], passoDe(variante));
     }
 
     LOGF(eINFO, "[forgemesh] '%s': %u indices, %u vertices, %u draw args, passo %u B", binPath,
          geometria->mIndexCount, geometria->mVertexCount, geometria->mDrawArgCount, geometria->mVertexStrides[0]);
     return h;
+}
+
+} // namespace detalhe
+
+/// Carrega um `.bin` do `AssetPipelineCmd`, relativo ao `RD_MESHES` do
+/// PathStatement do jogo.
+[[nodiscard]] inline Handle loadMesh(const char* binPath) { return detalhe::carregarMalha(binPath, kSimples); }
+
+/// Carrega um `.bin` COM juntas e pesos, para o `drawSkinned` (task 14).
+///
+/// **EXPERIMENTAL** (cengine, ADR 0004). Exige `mesh.skinning` na desc. O handle
+/// serve tambem ao `draw` comum, que o mostra na pose de repouso.
+[[nodiscard]] inline Handle loadSkinnedMesh(const char* binPath)
+{
+    if (detalhe::gEnabled && !detalhe::gDesc.skinning)
+    {
+        LOGF(eERROR, "[forgemesh] loadSkinnedMesh('%s') com mesh.skinning desligado", binPath);
+        return kSemMalha;
+    }
+    return detalhe::carregarMalha(binPath, kComEsqueleto);
 }
 
 /// Carrega um material: dois mapas, opcionais.
@@ -879,14 +989,13 @@ inline void setModoDeConferencia(const ModoDeConferencia& modo)
     }
 }
 
-/// Desenha uma malha com a matriz de modelo dada.
-///
-/// O `viewProj * model` e composto aqui, na CPU, e enviado como UMA matriz --
-/// e a unica conta por objeto que a CPU faz. Comparar com o Vigil, que fazia
-/// uma conta por VERTICE.
-inline void draw(const Handle h, const mat4& model, const MaterialHandle material = kSemMaterial)
+namespace detalhe {
+
+/// O caminho unico dos dois desenhos. `juntas` NULL = pose de repouso.
+inline void desenhar(const Handle h, const mat4& model, const MaterialHandle material, const mat4* juntas,
+                     const uint32_t quantasJuntas)
 {
-    if (!detalhe::gEnabled || detalhe::gCmd == NULL || detalhe::gPipeline == NULL)
+    if (!detalhe::gEnabled || detalhe::gCmd == NULL || detalhe::gPipelines[kSimples] == NULL)
     {
         return;
     }
@@ -932,6 +1041,39 @@ inline void draw(const Handle h, const mat4& model, const MaterialHandle materia
         }
         ++detalhe::gCurrent.dropped;
         return;
+    }
+
+    // ---- as juntas (task 14) ----
+    //
+    // Antes de gastar a instancia: um corpo que nao coube nao ocupa lugar.
+    const GeometryData* skin = detalhe::gDadosDeSkin[h];
+    const Variante      variante = skin ? kComEsqueleto : kSimples;
+    const uint32_t      primeiraJunta = detalhe::gJuntasUsadas;
+    if (skin)
+    {
+        if (primeiraJunta + skin->mJointCount > detalhe::gDesc.maxJuntas)
+        {
+            if (!detalhe::gJuntasEstouradasLogado)
+            {
+                LOGF(eWARNING, "[forgemesh] maxJuntas (%u) estourado - corpo animado dropado",
+                     detalhe::gDesc.maxJuntas);
+                detalhe::gJuntasEstouradasLogado = true;
+            }
+            ++detalhe::gCurrent.dropped;
+            return;
+        }
+
+        mat4* destino = (mat4*)detalhe::gBufDeJuntas[detalhe::gFrameIndex]->pCpuMappedAddress + primeiraJunta;
+        for (uint32_t i = 0; i < skin->mJointCount; ++i)
+        {
+            // O indice que o vertice guarda e da MALHA; o `pJointRemaps` leva ao
+            // do esqueleto, que tem juntas a mais (a armadura e a 0).
+            const uint32_t junta = skin->pJointRemaps[i];
+            destino[i] = (juntas && junta < quantasJuntas) ? juntas[junta] * skin->pInverseBindPoses[i]
+                                                           : mat4::identity();
+        }
+        detalhe::gJuntasUsadas += skin->mJointCount;
+        detalhe::gCurrent.juntas = detalhe::gJuntasUsadas;
     }
 
     const uint32_t trecho = detalhe::gFrameIndex * detalhe::gDesc.maxInstances + detalhe::gUsadas;
@@ -981,6 +1123,7 @@ inline void draw(const Handle h, const mat4& model, const MaterialHandle materia
     // ---- o objeto ----
     UniformeDoObjeto objeto = {};
     objeto.modelo = model;
+    objeto.juntas = uint4(primeiraJunta, 0u, 0u, 0u);
     detalhe::escreverCb(detalhe::gCbDoObjeto[trecho], objeto);
 
     // ---- o material ----
@@ -992,7 +1135,7 @@ inline void draw(const Handle h, const mat4& model, const MaterialHandle materia
     const uint32_t slotDoMaterial = temMaterial ? (material + 1u) : 0u;
 
     Geometry* g = detalhe::gMalhas[h];
-    cmdBindPipeline(detalhe::gCmd, detalhe::gPipeline);
+    cmdBindPipeline(detalhe::gCmd, detalhe::gPipelines[variante]);
     cmdBindDescriptorSet(detalhe::gCmd, detalhe::gFrameIndex, detalhe::gConjuntoDoQuadro);
 
     // Trocar o material de um objeto e trocar este indice -- **a geometria nao
@@ -1005,6 +1148,39 @@ inline void draw(const Handle h, const mat4& model, const MaterialHandle materia
     cmdDrawIndexed(detalhe::gCmd, g->mIndexCount, 0, 0);
 
     ++detalhe::gCurrent.draws;
+}
+
+} // namespace detalhe
+
+/// Desenha uma malha com a matriz de modelo dada.
+///
+/// A unica conta por objeto que a CPU faz e escrever essa matriz. Comparar com o
+/// Vigil, que fazia uma conta por VERTICE.
+inline void draw(const Handle h, const mat4& model, const MaterialHandle material = kSemMaterial)
+{
+    detalhe::desenhar(h, model, material, NULL, 0);
+}
+
+/// Desenha uma malha deformada por um esqueleto (task 14).
+///
+/// **EXPERIMENTAL** (cengine, ADR 0004).
+///
+/// `juntas` sao as matrizes em espaco de MODELO, na ordem do esqueleto: o que o
+/// `forgeanim::jointMatrices` devolve. Este modulo nao conhece o `forgeanim`;
+/// quem produzir matrizes de outro jeito usa o mesmo caminho.
+inline void drawSkinned(const Handle h, const mat4& model, const mat4* juntas, const uint32_t quantasJuntas,
+                        const MaterialHandle material = kSemMaterial)
+{
+    // Um corpo na pose de repouso parece um personagem parado. Os dois jeitos de
+    // cair nela sem querer tem de falar.
+    const bool malhaSimples = detalhe::gEnabled && h < detalhe::gMalhaCount && detalhe::gDadosDeSkin[h] == NULL;
+    if (detalhe::gEnabled && (malhaSimples || juntas == NULL) && !detalhe::gSkinInvalidoLogado)
+    {
+        LOGF(eWARNING, "[forgemesh] drawSkinned %s - fica a pose de repouso",
+             malhaSimples ? "com malha do loadMesh (use loadSkinnedMesh)" : "sem matrizes (o ator e valido?)");
+        detalhe::gSkinInvalidoLogado = true;
+    }
+    detalhe::desenhar(h, model, material, juntas, quantasJuntas);
 }
 
 inline Stats lastFrameStats()

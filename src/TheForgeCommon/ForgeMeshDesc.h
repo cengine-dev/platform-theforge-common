@@ -56,6 +56,15 @@ struct MeshBatcherDesc
     /// e reservado pelo modulo, e nao conta aqui.
     uint32_t maxMaterials = 16;
 
+    /// Liga a malha DEFORMADA (task 14): `loadSkinnedMesh` e `drawSkinned`.
+    /// Desligada, o segundo shader e o segundo pipeline nao sao criados.
+    bool skinning = false;
+
+    /// Quantas matrizes de junta cabem num quadro, somando todos os corpos
+    /// animados. 1024 sao 20 personagens de 50 juntas. Estourou, o corpo e
+    /// dropado e contado em `Stats::dropped`.
+    uint32_t maxJuntas = 1024;
+
     /// Frames in flight do casco. Preenchido pelo casco, nao pelo jogo.
     uint32_t frameCount = 2;
 };
@@ -132,6 +141,7 @@ struct Stats
     uint32_t draws = 0;
     uint32_t dropped = 0; // objetos perdidos por lote cheio
     uint32_t instanceCapacity = 0;
+    uint32_t juntas = 0; // matrizes de junta gastas pelos corpos animados
 };
 
 } // namespace forgemesh

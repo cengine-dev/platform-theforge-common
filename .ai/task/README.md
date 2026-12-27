@@ -20,8 +20,8 @@ The Forge usado pelos jogos de estudo.
 | 11 | [forgemesh: a malha na GPU, com shader que le matriz](11-forgemesh.md) | **done (0.18.0)** | Plataforma / 3D |
 | 12 | [Material e textura](12-material-e-textura.md) | **done (0.22.0)** | Plataforma / 3D |
 | 13 | [A luz posicionavel](13-a-luz.md) | **done (0.21.0)** | Plataforma / 3D |
-| 14 | [Esqueleto e animacao, com skinning na GPU](14-esqueleto-e-animacao.md) | todo | Plataforma / 3D |
-| 15 | [forgemesh: variantes, e um layout de vertice SO](15-forgemesh-variantes.md) | **15a done (0.20.1); 15b espera a task 12** | Plataforma / 3D |
+| 14 | [Esqueleto e animacao, com skinning na GPU](14-esqueleto-e-animacao.md) | **done (0.25.0)** | Plataforma / 3D |
+| 15 | [forgemesh: variantes, e um layout de vertice SO](15-forgemesh-variantes.md) | **done (15a na 0.20.1, 15b na 0.25.0)** | Plataforma / 3D |
 | 16 | [O casco ganha um ALVO DE BUILD](16-alvo-de-build.md) | **done (0.20.0)** | Plataforma / Infra |
 | 17 | [Como o forgemesh entrega a matriz por objeto](17-instancias-do-forgemesh.md) | **adiada, com gatilho** | Plataforma / 3D |
 | 18 | [O conjunto se chama `PerFrame` e nao e](18-frequencias-do-uniforme.md) | **done (0.23.0)** | Plataforma / 3D |
@@ -44,7 +44,7 @@ que nao pode:
 |---|---|---|---|
 | **1o** | **16** alvo de build | nenhum | **FEITA (0.20.0)** |
 | **2o** | **15a** o layout numa funcao so | nenhum | **FEITA (0.20.1)** |
-| — | **15b** a maquina de variantes | **alto** — a task 12 e que define os eixos de verdade | quando a 12 forcar |
+| — | **15b** a maquina de variantes | **alto** — a task 12 e que define os eixos de verdade | **FEITA (0.25.0)**, com a 14 |
 | — | **17** instancias | **alto** — depende de o material precisar de descriptor por desenho (task 12) | **adiada, gatilho mensuravel** |
 | — | **18** frequencias do uniforme | — | **a 12 chegou e confirmou**: pronta |
 | — | **19** o modo de conferencia | — | espera a **15b** (e onde a variante cabe) |

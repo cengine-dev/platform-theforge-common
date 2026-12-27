@@ -14,10 +14,36 @@
 // pontes: fila de teclado/estado segurado + batcher — o WndProc publica,
 // as cenas consomem
 #include "ForgeFrame.h"
+#include "ForgeSkeletonDesc.h"
 #include "ForgeMesh.h"
-#include "ForgeSkeleton.h"
 #include "ForgeSpriteUi.h"
 #include "ForgeUi.h"
+
+// O esqueleto e a animacao so existem para quem ligou `TheForgeCommonSkeleton`:
+// os dois arrastam as libs do ozz, e na 0.24.0 um consumidor 2D deixava de
+// LINKAR por causa delas sem nunca ter pedido um esqueleto.
+#if defined(THEFORGE_COMMON_SKELETON)
+#include "ForgeAnimation.h"
+#include "ForgeSkeleton.h"
+#else
+namespace forgeskeleton {
+static void init(Renderer*, const SkeletonBatcherDesc& desc)
+{
+    if (desc.enabled)
+    {
+        LOGF(eERROR, "[forgeskeleton] skeleton.enabled sem <TheForgeCommonSkeleton>true</...> no .vcxproj");
+    }
+}
+static void load(const ReloadDesc*, TinyImageFormat, SampleCount, uint32_t) {}
+static void begin(Cmd*, uint32_t) {}
+static void end() {}
+static void unload(const ReloadDesc*) {}
+static void exit() {}
+} // namespace forgeskeleton
+namespace forgeanim {
+static void exit() {}
+} // namespace forgeanim
+#endif
 
 #include <cstdlib>
 
@@ -675,6 +701,7 @@ void TheForgeWindowManager::cleanup()
     forgeline::exit();
     forgemesh::exit();
     forgeskeleton::exit();
+    forgeanim::exit(); // no-op se a cena nao carregou nada
 
     removeGameDepthBuffer();
     removeSwapChain(pRenderer, pSwapChain);

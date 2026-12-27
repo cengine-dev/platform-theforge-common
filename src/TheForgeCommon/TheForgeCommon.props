@@ -73,7 +73,7 @@
          **Esta propriedade passa a ser a FONTE.** O numero do README e prosa
          para quem le; este e o que o build ve. Quando subir a versao, suba os
          dois — e o `README.md` diz que este manda. -->
-    <TheForgeCommonVersion>0.24.0</TheForgeCommonVersion>
+    <TheForgeCommonVersion>0.25.0</TheForgeCommonVersion>
   </PropertyGroup>
 
   <!-- As pontes de desenho e o casco da janela: as unidades que TODO consumidor
@@ -146,7 +146,12 @@
        **Desligado, este arquivo e byte por byte o de antes.** O `%(...)` no fim
        preserva o que o projeto ja tinha, e o `LibraryPath` continua sendo do
        projeto: o casco diz QUAL biblioteca, nao ONDE ela esta. -->
+  <!-- O define e o que faz o casco COMPILAR o esqueleto e a animacao. Sem ele, o
+       `TheForgeWindowManager.cpp` nao toca no ozz (0.25.0). -->
   <ItemDefinitionGroup Condition="'$(TheForgeCommonSkeleton)' == 'true'">
+    <ClCompile>
+      <PreprocessorDefinitions>THEFORGE_COMMON_SKELETON;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <Link>
       <AdditionalDependencies>ozz_base.lib;ozz_animation.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>

@@ -1,0 +1,67 @@
+// Vertex shader do forgemesh para malha DEFORMADA (task 14).
+//
+// Igual ao `mesh.vert.fsl` -- ver la o porque de cada desempacotamento -- com um
+// passo antes: o vertice sai da pose de repouso para a pose do quadro. A saida e
+// a mesma, entao o fragment shader tambem e.
+//
+// E outro shader, e nao um `if`, porque o LAYOUT de vertice e outro: juntas e
+// pesos sao 24 bytes a mais por vertice.
+
+#include "../../../../../The-Forge/Common_3/Graphics/ShaderUtilities.h.fsl"
+
+#include "mesh.srt.h"
+
+STRUCT(VSInput)
+{
+    DATA(float3, Position, POSITION);
+    DATA(uint, Normal, NORMAL);
+    DATA(uint, Tangent, TANGENT);
+    DATA(uint, UV, TEXCOORD0);
+    DATA(uint4, Joints, JOINTS);
+    DATA(float4, Weights, WEIGHTS);
+};
+
+STRUCT(VSOutput)
+{
+    DATA(float4, Position, SV_Position);
+    DATA(float3, Normal, NORMAL);
+    DATA(float3, Tangent, TANGENT);
+    DATA(float2, UV, TEXCOORD0);
+};
+
+ROOT_SIGNATURE(DefaultRootSignature)
+VSOutput VS_MAIN(VSInput In)
+{
+    INIT_MAIN;
+    VSOutput Out;
+
+    // Quatro juntas, cada uma com quatro COLUNAS seguidas no buffer.
+    float4 c0 = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    float4 c1 = c0;
+    float4 c2 = c0;
+    float4 c3 = c0;
+    for (uint i = 0; i < 4; ++i)
+    {
+        uint  base = (gObjeto.juntas.x + In.Joints[i]) * 4;
+        float peso = In.Weights[i];
+        c0 += gJuntas[base + 0] * peso;
+        c1 += gJuntas[base + 1] * peso;
+        c2 += gJuntas[base + 2] * peso;
+        c3 += gJuntas[base + 3] * peso;
+    }
+
+    float3 posicao = c0.xyz * In.Position.x + c1.xyz * In.Position.y + c2.xyz * In.Position.z + c3.xyz;
+    Out.Position = mul(gQuadro.viewProj, mul(gObjeto.modelo, float4(posicao, 1.0f)));
+
+    // Direcoes: so as tres primeiras colunas, sem a translacao. O fragment
+    // renormaliza.
+    float3 n = decodeDir(unpackUnorm2x16(In.Normal));
+    float3 t = decodeDir(unpackUnorm2x16(In.Tangent));
+    n = c0.xyz * n.x + c1.xyz * n.y + c2.xyz * n.z;
+    t = c0.xyz * t.x + c1.xyz * t.y + c2.xyz * t.z;
+    Out.Normal = mul(gObjeto.modelo, float4(n, 0.0f)).xyz;
+    Out.Tangent = mul(gObjeto.modelo, float4(t, 0.0f)).xyz;
+
+    Out.UV = unpack2Floats(In.UV);
+    RETURN(Out);
+}

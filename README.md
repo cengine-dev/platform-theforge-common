@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.24.0)
+## Conteudo (0.25.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,25 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.25.0
+
+**Tudo aqui e EXPERIMENTAL** (cengine, ADR 0004): pode mudar ate a arena usar.
+
+- **`ForgeAnimation` — esqueletos, clipes e atores** (task 14, itens 1 e 2). O
+  esqueleto e os clipes sao compartilhados; cada personagem e um ator, com tempo
+  e pose proprios. `play(ator, faixa, transicao, laco)` troca de clipe sem salto,
+  inclusive no meio de outra troca (`TransicaoDeClipes.h`, sem The-Forge).
+- **`forgemesh::loadSkinnedMesh` e `drawSkinned`** (task 14, item 3; task 15b). A
+  malha deforma no vertex shader. Liga com `mesh.skinning = true`;
+  `mesh.maxJuntas` e o total de matrizes por quadro, somando os personagens.
+- **`forgeskeleton::setPose`**: o esqueleto visivel acompanha um ator.
+- **Corrigido: quem nao usa esqueleto volta a linkar.** Na 0.24.0 o
+  `TheForgeWindowManager.cpp` chamava o ozz mesmo sem `TheForgeCommonSkeleton`, e
+  faltavam as libs. Agora o opt-in decide o que o casco compila.
+- **O conjunto `PerFrame` do `mesh.srt.h` ganhou o `gJuntas`.** Quem tem shader
+  proprio sobre esse SRT recompila; o layout do `UniformeDoObjeto` cresceu 16
+  bytes.
 
 ### Novo na 0.24.0
 
