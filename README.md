@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.35.0)
+## Conteudo (0.36.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,12 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.36.0
+
+- **`PacoteDeRecursos`** (EXPERIMENTAL, task 34): o que se carrega por ele sai junto, com
+  um `unload()`. Os metodos tem o nome das funcoes do `forgemesh` e do `forgeanim`, e
+  os handles sao os mesmos. Quem carrega direto nao muda nada.
 
 ### Novo na 0.35.0
 

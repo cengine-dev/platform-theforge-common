@@ -40,6 +40,7 @@ The Forge usado pelos jogos de estudo.
 | 31 | [O `Vec3` no casco](31-vec3-no-casco.md) | **done** (0.33.0) | Plataforma |
 | 32 | [A malha por dentro](32-a-malha-por-dentro.md) | **done** (0.34.0) | Plataforma |
 | 33 | [Soltar esqueleto e animacao](33-soltar-animacao.md) | **done** (0.35.0) | Plataforma / 3D |
+| 34 | [O pacote de recursos](34-pacote-de-recursos.md) | **done** (0.36.0) | Plataforma / 3D |
 
 ## As tres tasks de DIVIDA (15-17), registradas em 2026-09-06
 
