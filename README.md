@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.31.1)
+## Conteudo (0.31.2)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,18 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.31.2
+
+Nada muda no codigo do casco (task 29).
+
+- **Testes proprios**, em `test/`: a parte que nao depende do The-Forge, com CI em
+  Linux e Windows. Antes moravam no `diorama`.
+
+      cmake -S test -B out/test && cmake --build out/test && ctest --test-dir out/test
+
+- **`test/projeto-antigo.ps1`**: compila e linka um consumidor como os 13 projetos
+  antigos, sem tocar em nenhum. Rodar antes de publicar qualquer mudanca aqui.
 
 ### Novo na 0.31.1
 

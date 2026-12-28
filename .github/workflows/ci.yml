@@ -1,0 +1,23 @@
+name: CI do casco
+
+# So a parte que nao depende do The-Forge. O resto e conferido na maquina de quem
+# desenvolve: `test/projeto-antigo.ps1` e a compilacao do diorama e da arena.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  testes:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S test -B out/test -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build out/test --config Release --parallel
+      - run: ctest --test-dir out/test -C Release --output-on-failure

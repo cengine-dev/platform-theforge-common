@@ -1,0 +1,93 @@
+#include <gtest/gtest.h>
+
+#include "TabelaDeRecursos.h"
+
+#include <vector>
+
+namespace {
+
+constexpr uint32_t kQuadros = 2; // os quadros em voo do casco
+
+struct TabelaDeRecursosTest : testing::Test
+{
+    TabelaDeRecursos      tabela;
+    std::vector<uint32_t> soltas;
+
+    void SetUp() override { tabela.iniciar(2); }
+    void quadro()
+    {
+        tabela.passarQuadro([this](const uint32_t vaga) { soltas.push_back(vaga); });
+    }
+};
+
+} // namespace
+
+TEST_F(TabelaDeRecursosTest, OHandleMorreNaHoraEORecursoSoDepoisDaGpu)
+{
+    const uint32_t h = tabela.ocupar();
+    ASSERT_TRUE(tabela.vale(h));
+
+    EXPECT_TRUE(tabela.aposentar(h, kQuadros));
+    EXPECT_FALSE(tabela.vale(h));
+    EXPECT_EQ(tabela.esperando(), 1u);
+
+    quadro(); // a GPU pode estar desenhando o quadro em que ele foi liberado
+    EXPECT_TRUE(soltas.empty());
+    quadro();
+    EXPECT_EQ(soltas, std::vector<uint32_t>{ TabelaDeRecursos::vagaDe(h) });
+    quadro();
+    EXPECT_EQ(soltas.size(), 1u); // uma vez so
+}
+
+TEST_F(TabelaDeRecursosTest, OHandleAntigoNaoApontaParaONovoRecurso)
+{
+    const uint32_t antigo = tabela.ocupar();
+    tabela.aposentar(antigo, kQuadros);
+    quadro();
+    quadro();
+
+    const uint32_t novo = tabela.ocupar();
+    EXPECT_EQ(TabelaDeRecursos::vagaDe(novo), TabelaDeRecursos::vagaDe(antigo)); // mesma vaga
+    EXPECT_TRUE(tabela.vale(novo));
+    EXPECT_FALSE(tabela.vale(antigo));
+    EXPECT_FALSE(tabela.aposentar(antigo, kQuadros)); // e nao libera o novo por engano
+    EXPECT_TRUE(tabela.vale(novo));
+}
+
+TEST_F(TabelaDeRecursosTest, VagaEsperandoAGpuNaoEReocupada)
+{
+    const uint32_t a = tabela.ocupar();
+    (void)tabela.ocupar();
+    tabela.aposentar(a, kQuadros);
+    EXPECT_FALSE(tabela.temVaga());
+    EXPECT_EQ(tabela.ocupar(), TabelaDeRecursos::kInvalido);
+    quadro();
+    quadro();
+    EXPECT_TRUE(tabela.temVaga());
+}
+
+TEST_F(TabelaDeRecursosTest, RecarregarMuitasVezesNaoAcumula)
+{
+    uint32_t h = tabela.ocupar();
+    for (int i = 0; i < 200000; ++i) // passa da volta da geracao
+    {
+        tabela.aposentar(h, kQuadros);
+        const uint32_t novo = tabela.ocupar();
+        ASSERT_NE(novo, TabelaDeRecursos::kInvalido);
+        ASSERT_NE(novo, h);
+        h = novo;
+        quadro();
+        quadro();
+        soltas.clear();
+    }
+    EXPECT_EQ(tabela.vivos(), 1u);
+    EXPECT_EQ(tabela.esperando(), 0u);
+}
+
+TEST(TabelaDeRecursosVaziaTest, HandleInvalidoNuncaVale)
+{
+    TabelaDeRecursos tabela;
+    EXPECT_FALSE(tabela.vale(0));
+    EXPECT_FALSE(tabela.vale(TabelaDeRecursos::kInvalido));
+    EXPECT_FALSE(tabela.temVaga());
+}

@@ -35,6 +35,7 @@ The Forge usado pelos jogos de estudo.
 | 26 | [Particulas](26-particulas.md) | **done** (0.27.0) | Plataforma / 3D |
 | 27 | [Luz pontual](27-luz-pontual.md) | **done** (0.29.0) | Plataforma / 3D |
 | 28 | [Rastro, e achar a mao](28-rastro-e-mao.md) | **done** (0.30.0) | Plataforma / 3D |
+| 29 | [O casco com testes proprios](29-testes-proprios.md) | **done** (0.31.2) | Plataforma / Infra |
 
 ## As tres tasks de DIVIDA (15-17), registradas em 2026-09-06
 

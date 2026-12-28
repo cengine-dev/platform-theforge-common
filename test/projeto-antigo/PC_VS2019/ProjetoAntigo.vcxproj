@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Um consumidor como os 13 projetos antigos: lista os `.cpp` do casco a mao, nao usa
+  o `.props` e nao tem a `math3d` no caminho. Se isto deixa de compilar ou de linkar,
+  eles tambem deixam. Rodar por `test/projeto-antigo.ps1`.
+
+  **NAO acrescentar nada aqui para fazer passar**: um `.cpp` novo ou uma pasta nova e
+  exatamente o que este projeto existe para acusar.
+
+  E uma DLL, e nao um executavel: ela linka do mesmo jeito, e escapa dos passos que o
+  `Examples.x64.props` faz depois de um executavel (copiar DLLs, abrir o ReloadServer).
+  A pasta se chama `PC_VS2019` porque o `TF_Shared.props` procura esse nome.
+-->
+<Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{0B7C5B0E-6B0F-4E57-9C43-6D1B8B3B5A31}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0.17763.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v142</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <CommonRoot>$([System.IO.Path]::GetFullPath("$(MSBuildThisFileDirectory)..\..\..\"))</CommonRoot>
+    <CengineRoot Condition="'$(CengineRoot)' == ''">$([System.IO.Path]::GetFullPath("$(CommonRoot)..\cengine\"))</CengineRoot>
+  </PropertyGroup>
+  <Import Project="$(CommonRoot)..\The-Forge\Examples_3\Build_Props\VS\TF_Shared.props" />
+  <PropertyGroup>
+    <TFBuildRoot>$(TheForgeRoot)Examples_3\Unit_Tests\PC_VS2019\</TFBuildRoot>
+    <IntDir>$(CommonRoot)out\projeto-antigo\obj\</IntDir>
+    <OutDir>$(CommonRoot)out\projeto-antigo\</OutDir>
+    <LibraryPath>$(TFBuildRoot)$(Platform)\$(Configuration);$(LibraryPath)</LibraryPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ClCompile Include="$(CommonRoot)src\TheForgeCommon\TheForgeWindowManager.cpp" />
+    <ClCompile Include="$(CommonRoot)src\TheForgeCommon\ForgeUi.cpp" />
+    <ClCompile Include="$(CommonRoot)src\TheForgeCommon\ForgeSpriteUi.cpp" />
+    <ClCompile Include="$(CommonRoot)src\TheForgeCommon\ForgeLineUi.cpp" />
+    <!-- So quem tem som lista este, e so quem o lista tem a pasta da `audio`. -->
+    <ClCompile Include="$(CommonRoot)src\TheForgeCommon\ForgeAudio.cpp">
+      <AdditionalIncludeDirectories>$(CengineRoot)modules\audio\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="$(CengineRoot)core\src\EngineManager.cpp" />
+    <ClCompile Include="$(CengineRoot)modules\input\src\Keyboard.cpp" />
+    <ClCompile Include="$(CengineRoot)modules\input\src\Mouse.cpp" />
+  </ItemGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader />
+      <AdditionalIncludeDirectories>$(TheForgeRoot);$(CengineRoot)core\include;$(CengineRoot)modules\input\include;$(CommonRoot)src\TheForgeCommon;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <RuntimeTypeInfo>true</RuntimeTypeInfo>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <LanguageStandard>stdcpplatest</LanguageStandard>
+      <AdditionalOptions>/Zc:char8_t- %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>Xinput9_1_0.lib;ws2_32.lib;Renderer.lib;OS.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalOptions>/ignore:4099</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
