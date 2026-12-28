@@ -1122,7 +1122,7 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
 
 /// Carrega um `.bin` COM juntas e pesos, para o `drawSkinned` (task 14).
 ///
-/// **EXPERIMENTAL** (cengine, ADR 0004). Exige `mesh.skinning` na desc. O handle
+/// Exige `mesh.skinning` na desc. O handle
 /// serve tambem ao `draw` comum, que o mostra na pose de repouso.
 [[nodiscard]] inline Handle loadSkinnedMesh(const char* binPath)
 {
@@ -1213,7 +1213,11 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
     return h;
 }
 
-/// Libera uma malha. **EXPERIMENTAL** (cengine, ADR 0004).
+/// Libera uma malha.
+///
+/// **EXPERIMENTAL** (cengine, ADR 0004), com o `unloadMaterial`: a arena carrega
+/// tudo uma vez e nao os usou. Ficam porque, sem eles, um jogo com fases acumula
+/// memoria de video ate o fim. Vistos na cena 4 do `diorama`.
 ///
 /// Pode ser chamada a qualquer momento, inclusive depois de desenhar a malha neste
 /// quadro. O handle deixa de valer na hora: desenhar com ele nao desenha nada e
@@ -1277,7 +1281,7 @@ inline void setAmbient(const Ambient& ambiente)
     }
 }
 
-/// Onde ha sombra (task 24). **EXPERIMENTAL.** Vale ate a proxima chamada; raio
+/// Onde ha sombra (task 24). Vale ate a proxima chamada; raio
 /// zero desliga. Exige `mesh.shadowMapSize` na desc.
 ///
 /// A luz e a do `setLight`. Todo corpo opaco faz e recebe sombra.
@@ -1445,8 +1449,6 @@ inline void draw(const Handle h, const mat4& model, const MaterialHandle materia
 
 /// Desenha uma malha deformada por um esqueleto (task 14).
 ///
-/// **EXPERIMENTAL** (cengine, ADR 0004).
-///
 /// `juntas` sao as matrizes em espaco de MODELO, na ordem do esqueleto: o que o
 /// `forgeanim::jointMatrices` devolve. Este modulo nao conhece o `forgeanim`;
 /// quem produzir matrizes de outro jeito usa o mesmo caminho.
@@ -1466,7 +1468,7 @@ inline void drawSkinned(const Handle h, const mat4& model, const mat4* juntas, c
     detalhe::desenhar(h, model, material, juntas, quantasJuntas);
 }
 
-/// Um circulo macio virado para a camera (task 26). **EXPERIMENTAL.** Exige
+/// Um circulo macio virado para a camera (task 26). Exige
 /// `mesh.maxBillboards` na desc. Uma parede na frente esconde; nao faz sombra.
 inline void drawBillboard(const Billboard& b)
 {

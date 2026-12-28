@@ -2,7 +2,7 @@
 
 // Particulas — o MOVIMENTO de uma explosao de pontos (task 26).
 //
-// **EXPERIMENTAL** (cengine, ADR 0004). So conta, sem The-Forge: a suite do
+// So conta, sem The-Forge: a suite do
 // `diorama` a cobre. Quem desenha e o `forgemesh::drawBillboard`:
 //
 //     Particulas faiscas{ 256 };

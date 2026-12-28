@@ -2,7 +2,7 @@
 
 // TabelaDeRecursos — qual handle ainda vale, e quando a vaga dele volta (task 20).
 //
-// **EXPERIMENTAL** (cengine, ADR 0004). Sem The-Forge: a suite do `diorama` a
+// Sem The-Forge: a suite do `diorama` a
 // cobre.
 //
 // Resolve dois problemas de liberar um recurso no meio do jogo:

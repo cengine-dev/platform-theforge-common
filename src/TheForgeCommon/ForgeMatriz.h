@@ -9,8 +9,6 @@
 //
 // **Nao ha transposicao, e e esse o ponto.** Transpor por engano da uma imagem
 // plausivel e errada; por isso a conversao mora num lugar so, e nao em cada cena.
-//
-// EXPERIMENTAL (cengine, ADR 0004).
 
 #include "Common_3/Utilities/Math/MathTypes.h"
 

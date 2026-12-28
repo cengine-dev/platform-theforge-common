@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.27.0)
+## Conteudo (0.28.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,17 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.28.0
+
+A revisao que fecha o ciclo 3D (cengine, ADR 0004). A imagem nao muda.
+
+- **Deixa de ser EXPERIMENTAL** o que a arena usou: malha animada, atores e
+  transicoes, sombra, transparencia, particulas e `deColunaMaior`. As notas
+  abaixo, da 0.25.0 a 0.27.0, dizem o contrario porque valiam na epoca.
+- **Continuam experimentais** `unloadMesh` e `unloadMaterial`.
+- **Removido: `forgeanim::finished`.** Ninguem chamava; quem decide quando um
+  golpe acaba e a regra do jogo, pelo tempo dela.
 
 ### Novo na 0.27.0
 

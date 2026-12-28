@@ -2,7 +2,7 @@
 
 // SombraDirecional — a camera da SOMBRA: o que a luz enxerga (task 24).
 //
-// **EXPERIMENTAL** (cengine, ADR 0004). So conta, sem The-Forge: a suite do
+// So conta, sem The-Forge: a suite do
 // `diorama` a cobre.
 //
 // A sombra e a cena desenhada do ponto de vista da luz. A luz direcional nao tem

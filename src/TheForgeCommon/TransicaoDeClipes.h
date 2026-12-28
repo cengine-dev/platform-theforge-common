@@ -2,8 +2,6 @@
 
 // TransicaoDeClipes — quanto cada clipe pesa enquanto um da lugar ao outro.
 //
-// **EXPERIMENTAL** (cengine, ADR 0004): pode mudar ate a arena usar.
-//
 // So conta, sem The-Forge: por isso e testavel sem janela (a suite do `diorama`
 // a cobre). Quem aplica os pesos aos clipes e o `ForgeAnimation.h`.
 //

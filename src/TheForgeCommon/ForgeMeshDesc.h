@@ -151,7 +151,7 @@ struct ModoDeConferencia
     bool usarMaterial = true;
 };
 
-/// Um circulo macio virado para a camera (task 26). **EXPERIMENTAL.**
+/// Um circulo macio virado para a camera (task 26).
 struct Billboard
 {
     float position[3] = { 0.0f, 0.0f, 0.0f };

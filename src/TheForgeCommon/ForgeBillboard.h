@@ -2,7 +2,7 @@
 
 // ForgeBillboard — circulos macios virados para a camera (task 26).
 //
-// **EXPERIMENTAL** (cengine, ADR 0004). Peca INTERNA do `forgemesh`: quem desenha
+// Peca INTERNA do `forgemesh`: quem desenha
 // chama `forgemesh::drawBillboard`. Mora separado porque tem shader, pipeline e
 // buffer proprios, e nenhum deles e de malha.
 //

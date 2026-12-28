@@ -2,8 +2,6 @@
 
 // ForgeAnimation — esqueletos, clipes e ATORES (task 14, itens 1 e 2).
 //
-// **EXPERIMENTAL** (cengine, ADR 0004): pode mudar ate a arena usar.
-//
 //   rig    um `skeleton.ozz`    compartilhado
 //   clipe  um `<acao>.ozz`      compartilhado
 //   ator   quem esta tocando    um por personagem: o tempo e a pose sao dele
@@ -264,6 +262,8 @@ inline void update(const ActorHandle h, const float dt)
 
 /// Poe a faixa atual em `segundos` e recalcula a pose, sem avancar o tempo.
 /// E como se compara um quadro com o mesmo quadro no Blender.
+///
+/// Ferramenta de CONFERENCIA, com `time` e `weight`: nenhum jogo os usa.
 inline void setTime(const ActorHandle h, const float segundos)
 {
     if (detalhe::Ator* a = detalhe::ator(h))
@@ -291,18 +291,6 @@ inline void setTime(const ActorHandle h, const float segundos)
 {
     const detalhe::Ator* a = detalhe::ator(h);
     return a ? a->transicao.peso(faixa) : 0.0f;
-}
-
-/// A faixa atual foi tocada sem laco e chegou ao fim.
-[[nodiscard]] inline bool finished(const ActorHandle h)
-{
-    const detalhe::Ator* a = detalhe::ator(h);
-    if (a == NULL)
-    {
-        return false;
-    }
-    const ClipController& controle = a->controles[a->transicao.alvo()];
-    return !controle.mLoop && controle.mTimeRatio >= 1.0f;
 }
 
 /// As matrizes das juntas em espaco de MODELO. Valem ate o proximo `update`.
