@@ -36,7 +36,7 @@
 #pragma once
 
 // Quantas luzes pontuais um quadro ilumina (task 27). O C++ confere com o
-// `kMaxLuzesPontuais` do `ForgeMeshDesc.h`.
+// `kMaxLuzesPontuais` do `ForgeMeshCena.h`.
 #define FORGEMESH_MAX_LUZES 8
 
 // -----------------------------------------------------------------------------

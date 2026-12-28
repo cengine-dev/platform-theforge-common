@@ -21,6 +21,9 @@ class TabelaDeRecursos
 public:
     static constexpr uint32_t kInvalido = 0xffffffffu;
 
+    TabelaDeRecursos() = default;
+    explicit TabelaDeRecursos(const uint32_t capacidade) { iniciar(capacidade); }
+
     /// Vaga nos 16 bits baixos, geracao nos altos.
     [[nodiscard]] static constexpr uint32_t vagaDe(const uint32_t handle) { return handle & 0xffffu; }
 

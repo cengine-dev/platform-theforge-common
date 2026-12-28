@@ -17,7 +17,7 @@
 #include "../../../Graphics/ShaderUtilities.h.fsl" // a partir do FSL: ver o TheForgeCommon.props
 
 #include "mesh.srt.h"
-#include "mesh_normal.h.fsl"
+#include "mesh_vertice.h.fsl"
 
 STRUCT(VSInput)
 {
@@ -27,7 +27,7 @@ STRUCT(VSInput)
     // do banco de provas do lab: `POSITION stride=12`, `NORMAL stride=4`.
     //
     // Isto TEM de casar com o `TinyImageFormat_R32_UINT` do VertexLayout no
-    // `ForgeMesh.h` -- ver o comentario de la, que explica por que errar aqui
+    // `ForgeMeshEstado.h` -- ver o comentario de la, que explica por que errar aqui
     // nao produz erro nenhum num build Release.
     DATA(uint, Normal, NORMAL);
 
@@ -39,47 +39,24 @@ STRUCT(VSInput)
     DATA(uint, UV, TEXCOORD0);
 };
 
-STRUCT(VSOutput)
-{
-    DATA(float4, Position, SV_Position);
-    // A normal e a tangente ja em espaco de MUNDO (task 13): e la que a luz
-    // vive. Fazer a conversao aqui custa uma multiplicacao por VERTICE em vez de
-    // por PIXEL.
-    DATA(float3, Normal, NORMAL);
-    DATA(float3, Tangent, TANGENT);
-    DATA(float2, UV, TEXCOORD0);
-    DATA(float3, Mundo, TEXCOORD1); // para a sombra (task 24)
-};
-
 ROOT_SIGNATURE(DefaultRootSignature)
 VSOutput VS_MAIN(VSInput In)
 {
     INIT_MAIN;
-    VSOutput Out;
-    // **DUAS multiplicacoes, e nao uma** (task 18). A `viewProj` vive no
-    // conjunto PerFrame e a `modelo` no PerDraw, porque mudam em cadencias
-    // diferentes. Ate a 0.22.1 a CPU compunha `mvp` e mandava uma matriz so --
-    // o que custava reescrever a camera dentro de cada objeto.
-    float4 mundo = mul(gObjeto.modelo, float4(In.Position, 1.0f));
-    Out.Position = mul(gQuadro.viewProj, mundo);
-    Out.Mundo = mundo.xyz;
-    // Desempacota a normal octaedral e a leva ao espaco de MUNDO.
-    Out.Normal = normalParaOMundo(gObjeto.modelo, decodeDir(unpackUnorm2x16(In.Normal)));
+    // Desempacota a normal octaedral.
+    float3 normal = decodeDir(unpackUnorm2x16(In.Normal));
 
     // A tangente vai pelo mesmo caminho. **A HANDEDNESS se perdeu**: o glTF
     // guarda a tangente como `float4` com `w = +-1` dizendo de que lado fica a
     // bitangente, e o empacotamento octaedral do `AssetPipeline` so carrega a
     // direcao. A bitangente e reconstruida como `cross(N, T)` no fragment, o que
     // assume `w = +1` -- e erra o sinal em malha com UV espelhada.
-    //
-    // O `0.0f` na quarta componente faz disto uma DIRECAO: a translacao nao conta.
-    const float3 tangenteDeModelo = decodeDir(unpackUnorm2x16(In.Tangent));
-    Out.Tangent = mul(gObjeto.modelo, float4(tangenteDeModelo, 0.0f)).xyz;
+    float3 tangente = decodeDir(unpackUnorm2x16(In.Tangent));
 
     // `unpack2Floats` e `unpackHalf2x16`: a UV NAO e unorm (pode passar de 1
     // quando a textura repete), entao usar o `unpackUnorm2x16` da normal aqui
     // grampearia as coordenadas em [0,1] -- e o defeito apareceria so em modelo
     // com UV fora do quadrado.
-    Out.UV = unpack2Floats(In.UV);
+    VSOutput Out = verticeDaMalha(In.Position, normal, tangente, unpack2Floats(In.UV));
     RETURN(Out);
 }

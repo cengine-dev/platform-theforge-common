@@ -34,6 +34,7 @@
 #include "Common_3/Utilities/Interfaces/ILog.h"
 #include "Common_3/Utilities/Math/MathTypes.h"
 
+#include "TabelaDeRecursos.h"
 #include "TransicaoDeClipes.h"
 
 namespace forgeanim {
@@ -42,8 +43,8 @@ static_assert(kMaxFaixas == MAX_NUM_CLIPS, "o teto de clipes do The-Forge mudou"
 
 using RigHandle = uint32_t;
 using ClipHandle = uint32_t;
-/// Indice nos 8 bits baixos, GERACAO no resto: o handle de um ator destruido
-/// nao passa a apontar para o ator que ocupou o lugar dele.
+/// Da `TabelaDeRecursos`: o handle de um ator destruido nao passa a apontar para o
+/// ator que ocupou o lugar dele.
 using ActorHandle = uint32_t;
 inline constexpr uint32_t kInvalido = 0xffffffffu;
 
@@ -55,9 +56,7 @@ namespace detalhe {
 
 struct Ator
 {
-    bool              emUso = false;
-    uint32_t          geracao = 0;
-    uint32_t          faixas = 0;
+    uint32_t          faixas = 0; // zero = vaga livre
     bool              falhaLogada = false;
     AnimatedObject    objeto;
     Animation         animacao;
@@ -70,16 +69,14 @@ inline uint32_t gRigCount = 0;
 inline Clip     gClipes[kMaxClipes];
 inline uint32_t gClipeCount = 0;
 inline Ator     gAtores[kMaxAtores];
+inline TabelaDeRecursos gVagasDeAtor{ kMaxAtores };
+
+/// O esqueleto carregado, para o `forgeskeleton`. NULL para handle invalido.
+inline Rig* rig(const RigHandle h) { return h < gRigCount ? &gRigs[h] : NULL; }
 
 inline Ator* ator(const ActorHandle h)
 {
-    const uint32_t i = h & 0xffu;
-    if (h == kInvalido || i >= kMaxAtores)
-    {
-        return NULL;
-    }
-    Ator& a = gAtores[i];
-    return (a.emUso && a.geracao == (h >> 8)) ? &a : NULL;
+    return gVagasDeAtor.vale(h) ? &gAtores[TabelaDeRecursos::vagaDe(h)] : NULL;
 }
 
 inline void aplicarPesos(Ator& a)
@@ -112,7 +109,7 @@ inline void soltar(Ator& a)
     a.animacao.Exit();
     a.animacao = Animation();
     a.objeto.Exit();
-    a.emUso = false;
+    a.faixas = 0;
 }
 
 } // namespace detalhe
@@ -188,22 +185,17 @@ inline void soltar(Ator& a)
         }
     }
 
-    uint32_t vaga = 0;
-    while (vaga < kMaxAtores && detalhe::gAtores[vaga].emUso)
-    {
-        ++vaga;
-    }
-    if (vaga == kMaxAtores)
+    const ActorHandle h = detalhe::gVagasDeAtor.ocupar();
+    if (h == kInvalido)
     {
         LOGF(eERROR, "[forgeanim] limite de %u atores", kMaxAtores);
         return kInvalido;
     }
 
-    detalhe::Ator& a = detalhe::gAtores[vaga];
-    a.emUso = true;
-    a.geracao = (a.geracao + 1u) & 0x7fffffu; // nunca forma o kInvalido
+    detalhe::Ator& a = detalhe::gAtores[TabelaDeRecursos::vagaDe(h)];
     a.faixas = quantos;
     a.falhaLogada = false;
+
 
     AnimationDesc desc = {};
     desc.mRig = &detalhe::gRigs[rig];
@@ -223,15 +215,14 @@ inline void soltar(Ator& a)
     a.transicao.iniciar(quantos, 0);
     detalhe::amostrar(a, 0.0f);
 
-    return (a.geracao << 8) | vaga;
+    return h;
 }
 
 inline void destroyActor(const ActorHandle h)
 {
-    if (detalhe::Ator* a = detalhe::ator(h))
-    {
-        detalhe::soltar(*a);
-    }
+    // Zero quadros de espera: um ator nao tem nada na GPU.
+    detalhe::gVagasDeAtor.aposentar(h, 0);
+    detalhe::gVagasDeAtor.passarQuadro([](const uint32_t vaga) { detalhe::soltar(detalhe::gAtores[vaga]); });
 }
 
 /// Passa o ator para `faixa`, em `transicao` segundos.
@@ -326,11 +317,12 @@ inline void exit()
 {
     for (detalhe::Ator& a : detalhe::gAtores)
     {
-        if (a.emUso)
+        if (a.faixas > 0)
         {
             detalhe::soltar(a);
         }
     }
+    detalhe::gVagasDeAtor.iniciar(kMaxAtores);
     for (uint32_t i = 0; i < detalhe::gClipeCount; ++i)
     {
         detalhe::gClipes[i].Exit();

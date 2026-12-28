@@ -365,6 +365,12 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
     return h;
 }
 
+/// Um material de uma cor so, sem mapas. Abaixo de 1, `opacity` o faz transparente.
+[[nodiscard]] inline MaterialHandle loadColor(const float r, const float g, const float b, const float opacity = 1.0f)
+{
+    return loadMaterial({ .baseColorFactor = { r, g, b }, .opacity = opacity });
+}
+
 /// Libera uma malha.
 ///
 /// **EXPERIMENTAL** (cengine, ADR 0004), com o `unloadMaterial`: a arena carrega

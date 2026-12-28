@@ -1,0 +1,19 @@
+#ifndef FORGEMESH_SOMBRA_VERTICE_H
+#define FORGEMESH_SOMBRA_VERTICE_H
+
+// O vertice visto pela LUZ, para o mapa de sombra. O par do `mesh_vertice.h.fsl`:
+// quem mudar a POSICAO la muda aqui, ou a sombra descola do corpo.
+
+STRUCT(VSOutput)
+{
+    DATA(float4, Position, SV_Position);
+};
+
+VSOutput verticeDaSombra(float3 posicao)
+{
+    VSOutput Out;
+    Out.Position = mul(gQuadro.luzViewProj, mul(gObjeto.modelo, float4(posicao, 1.0f)));
+    return Out;
+}
+
+#endif

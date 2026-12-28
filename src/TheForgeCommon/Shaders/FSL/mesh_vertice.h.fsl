@@ -1,0 +1,39 @@
+#ifndef FORGEMESH_VERTICE_H
+#define FORGEMESH_VERTICE_H
+
+// O que todo vertice da malha faz depois de desempacotado e posado: do espaco do
+// objeto para o mundo e para a tela. Um efeito novo no vertice se escreve AQUI, e
+// vale com e sem esqueleto. Precisa do `mesh.srt.h` incluido antes.
+
+#include "mesh_normal.h.fsl"
+
+STRUCT(VSOutput)
+{
+    DATA(float4, Position, SV_Position);
+    // A normal e a tangente ja em espaco de MUNDO (task 13): e la que a luz
+    // vive. Fazer a conversao aqui custa uma multiplicacao por VERTICE em vez de
+    // por PIXEL.
+    DATA(float3, Normal, NORMAL);
+    DATA(float3, Tangent, TANGENT);
+    DATA(float2, UV, TEXCOORD0);
+    DATA(float3, Mundo, TEXCOORD1); // para a sombra (task 24)
+};
+
+VSOutput verticeDaMalha(float3 posicao, float3 normal, float3 tangente, float2 uv)
+{
+    VSOutput Out;
+    // **DUAS multiplicacoes, e nao uma** (task 18). A `viewProj` vive no
+    // conjunto PerFrame e a `modelo` no PerDraw, porque mudam em cadencias
+    // diferentes. Ate a 0.22.1 a CPU compunha `mvp` e mandava uma matriz so --
+    // o que custava reescrever a camera dentro de cada objeto.
+    float4 mundo = mul(gObjeto.modelo, float4(posicao, 1.0f));
+    Out.Position = mul(gQuadro.viewProj, mundo);
+    Out.Mundo = mundo.xyz;
+    Out.Normal = normalParaOMundo(gObjeto.modelo, normal);
+    // O `0.0f` na quarta componente faz disto uma DIRECAO: a translacao nao conta.
+    Out.Tangent = mul(gObjeto.modelo, float4(tangente, 0.0f)).xyz;
+    Out.UV = uv;
+    return Out;
+}
+
+#endif

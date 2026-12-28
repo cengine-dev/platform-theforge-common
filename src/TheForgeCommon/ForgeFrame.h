@@ -219,6 +219,26 @@ inline void beginFrame(Cmd* cmd, const Target& target, const uint32_t frameIndex
 
 inline bool inOverlay() { return detalhe::gInOverlay; }
 
+namespace detalhe {
+
+/// Liga o alvo do quadro com a profundidade dada (NULL = sem). LOAD, e nao CLEAR:
+/// o que ja foi desenhado tem de continuar la.
+inline void ligarAlvos(RenderTarget* profundidade)
+{
+    BindRenderTargetsDesc bind = {};
+    bind.mRenderTargetCount = 1;
+    bind.mRenderTargets[0] = { gColor, LOAD_ACTION_LOAD };
+    bind.mDepthStencil = { profundidade, profundidade ? LOAD_ACTION_LOAD : LOAD_ACTION_DONTCARE };
+    cmdBindRenderTargets(gCmd, &bind);
+
+    // Viewport e scissor se perdem no rebind -- sem estas duas linhas o overlay
+    // desenha num retangulo indefinido, que costuma sair como "o texto sumiu".
+    cmdSetViewport(gCmd, 0.0f, 0.0f, (float)gTarget.width, (float)gTarget.height, 0.0f, 1.0f);
+    cmdSetScissor(gCmd, 0, 0, gTarget.width, gTarget.height);
+}
+
+} // namespace detalhe
+
 inline void enterOverlay()
 {
     // Sem quadro, sem depth ou ja trocado: nada a fazer. O caso "sem depth" e o
@@ -232,30 +252,10 @@ inline void enterOverlay()
         detalhe::gBeforeOverlay();
     }
     detalhe::gInOverlay = true;
-
-    BindRenderTargetsDesc bind = {};
-    bind.mRenderTargetCount = 1;
-    // LOAD, e nao CLEAR: o que a cena 3D desenhou tem de continuar la.
-    bind.mRenderTargets[0] = { detalhe::gColor, LOAD_ACTION_LOAD };
-    bind.mDepthStencil = { NULL, LOAD_ACTION_DONTCARE };
-    cmdBindRenderTargets(detalhe::gCmd, &bind);
-
-    // Viewport e scissor se perdem no rebind -- sem estas duas linhas o overlay
-    // desenha num retangulo indefinido, que costuma sair como "o texto sumiu".
-    cmdSetViewport(detalhe::gCmd, 0.0f, 0.0f, (float)detalhe::gTarget.width, (float)detalhe::gTarget.height, 0.0f, 1.0f);
-    cmdSetScissor(detalhe::gCmd, 0, 0, detalhe::gTarget.width, detalhe::gTarget.height);
+    detalhe::ligarAlvos(NULL);
 }
 
-inline void returnToScene()
-{
-    BindRenderTargetsDesc bind = {};
-    bind.mRenderTargetCount = 1;
-    bind.mRenderTargets[0] = { detalhe::gColor, LOAD_ACTION_LOAD };
-    bind.mDepthStencil = { detalhe::gDepth, detalhe::gDepth ? LOAD_ACTION_LOAD : LOAD_ACTION_DONTCARE };
-    cmdBindRenderTargets(detalhe::gCmd, &bind);
-    cmdSetViewport(detalhe::gCmd, 0.0f, 0.0f, (float)detalhe::gTarget.width, (float)detalhe::gTarget.height, 0.0f, 1.0f);
-    cmdSetScissor(detalhe::gCmd, 0, 0, detalhe::gTarget.width, detalhe::gTarget.height);
-}
+inline void returnToScene() { detalhe::ligarAlvos(detalhe::gDepth); }
 
 inline void endFrame()
 {

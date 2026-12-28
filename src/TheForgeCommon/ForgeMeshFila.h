@@ -106,28 +106,14 @@ inline void executarFila()
 
     if (comSombra)
     {
-        cmdBindRenderTargets(gCmd, NULL);
-        levarMapaPara(RESOURCE_STATE_DEPTH_WRITE);
-
-        BindRenderTargetsDesc alvo = {};
-        alvo.mDepthStencil = { gMapaDeSombraRT, LOAD_ACTION_CLEAR };
-        cmdBindRenderTargets(gCmd, &alvo);
-        cmdSetViewport(gCmd, 0.0f, 0.0f, (float)gDesc.shadowMapSize, (float)gDesc.shadowMapSize, 0.0f, 1.0f);
-        cmdSetScissor(gCmd, 0, 0, gDesc.shadowMapSize, gDesc.shadowMapSize);
+        abrirMapaDeSombra();
         for (const Pedido& p : gOpacosDoQuadro)
         {
             executar(p, gPipelinesDeSombra, false);
         }
         gCurrent.sombras = (uint32_t)gOpacosDoQuadro.size();
-
-        cmdBindRenderTargets(gCmd, NULL);
     }
-    if (gEstadoDoMapa != RESOURCE_STATE_SHADER_RESOURCE && gMapaDeSombraRT != NULL)
-    {
-        // Tambem no primeiro quadro SEM sombra: o mapa fica ligado ao material.
-        levarMapaPara(RESOURCE_STATE_SHADER_RESOURCE);
-        forgeframe::returnToScene();
-    }
+    fecharMapaDeSombra();
 
     for (const Pedido& p : gOpacosDoQuadro)
     {
@@ -147,10 +133,6 @@ inline void executarFila()
 
     forgebillboard::desenharFila(gCmd, gFrameIndex, gViewProj, gConjuntoDoQuadro);
 }
-
-} // namespace detalhe
-
-namespace detalhe {
 
 /// O caminho unico dos dois desenhos. `juntas` NULL = pose de repouso.
 inline void desenhar(const Handle h, const mat4& model, const MaterialHandle material, const mat4* juntas,

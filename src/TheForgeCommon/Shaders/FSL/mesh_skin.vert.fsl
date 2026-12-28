@@ -10,8 +10,8 @@
 #include "../../../Graphics/ShaderUtilities.h.fsl" // a partir do FSL: ver o TheForgeCommon.props
 
 #include "mesh.srt.h"
-#include "mesh_normal.h.fsl"
 #include "mesh_pose.h.fsl"
+#include "mesh_vertice.h.fsl"
 
 STRUCT(VSInput)
 {
@@ -23,36 +23,13 @@ STRUCT(VSInput)
     DATA(float4, Weights, WEIGHTS);
 };
 
-STRUCT(VSOutput)
-{
-    DATA(float4, Position, SV_Position);
-    DATA(float3, Normal, NORMAL);
-    DATA(float3, Tangent, TANGENT);
-    DATA(float2, UV, TEXCOORD0);
-    DATA(float3, Mundo, TEXCOORD1); // para a sombra (task 24)
-};
-
 ROOT_SIGNATURE(DefaultRootSignature)
 VSOutput VS_MAIN(VSInput In)
 {
     INIT_MAIN;
-    VSOutput Out;
-
     Pose   pose = poseDoVertice(In.Joints, In.Weights);
-    float3 posicao = pose.c0 * In.Position.x + pose.c1 * In.Position.y + pose.c2 * In.Position.z + pose.c3;
-    float4 mundo = mul(gObjeto.modelo, float4(posicao, 1.0f));
-    Out.Position = mul(gQuadro.viewProj, mundo);
-    Out.Mundo = mundo.xyz;
-
-    // Direcoes: so as tres primeiras colunas, sem a translacao. O fragment
-    // renormaliza.
-    float3 n = decodeDir(unpackUnorm2x16(In.Normal));
-    float3 t = decodeDir(unpackUnorm2x16(In.Tangent));
-    n = pose.c0 * n.x + pose.c1 * n.y + pose.c2 * n.z;
-    t = pose.c0 * t.x + pose.c1 * t.y + pose.c2 * t.z;
-    Out.Normal = normalParaOMundo(gObjeto.modelo, n);
-    Out.Tangent = mul(gObjeto.modelo, float4(t, 0.0f)).xyz;
-
-    Out.UV = unpack2Floats(In.UV);
+    float3 normal = direcaoNaPose(pose, decodeDir(unpackUnorm2x16(In.Normal)));
+    float3 tangente = direcaoNaPose(pose, decodeDir(unpackUnorm2x16(In.Tangent)));
+    VSOutput Out = verticeDaMalha(pontoNaPose(pose, In.Position), normal, tangente, unpack2Floats(In.UV));
     RETURN(Out);
 }

@@ -91,3 +91,26 @@ TEST(TabelaDeRecursosVaziaTest, HandleInvalidoNuncaVale)
     EXPECT_FALSE(tabela.vale(TabelaDeRecursos::kInvalido));
     EXPECT_FALSE(tabela.temVaga());
 }
+
+// Os atores do `forgeanim`: nada deles esta na GPU.
+TEST(TabelaDeRecursosSemEsperaTest, AVagaVoltaNaHoraEOHandleAntigoNaoVale)
+{
+    TabelaDeRecursos      tabela{ 1 };
+    std::vector<uint32_t> soltas;
+    const auto            soltar = [&soltas](const uint32_t vaga) { soltas.push_back(vaga); };
+
+    const uint32_t antigo = tabela.ocupar();
+    EXPECT_EQ(tabela.ocupar(), TabelaDeRecursos::kInvalido);
+    EXPECT_TRUE(tabela.aposentar(antigo, 0));
+    tabela.passarQuadro(soltar);
+    EXPECT_EQ(soltas.size(), 1u);
+
+    const uint32_t novo = tabela.ocupar();
+    EXPECT_NE(novo, TabelaDeRecursos::kInvalido);
+    EXPECT_FALSE(tabela.vale(antigo));
+    EXPECT_FALSE(tabela.aposentar(antigo, 0)); // destruir duas vezes nao leva o novo junto
+    tabela.passarQuadro(soltar);
+    EXPECT_EQ(soltas.size(), 1u);
+    EXPECT_TRUE(tabela.vale(novo));
+    EXPECT_FALSE(tabela.vale(TabelaDeRecursos::kInvalido));
+}

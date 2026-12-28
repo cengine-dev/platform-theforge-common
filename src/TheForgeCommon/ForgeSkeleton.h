@@ -82,6 +82,7 @@
 #include "Common_3/Utilities/Interfaces/ILog.h"
 #include "Common_3/Utilities/Math/MathTypes.h"
 
+#include "ForgeAnimation.h"
 #include "ForgeFrame.h"
 #include "ForgeSkeletonDesc.h"
 
@@ -113,7 +114,7 @@ inline uint32_t        gSampleQuality = 0;
 // (`SkeletonBatcher.cpp:537`) — ou seja, o proprio The-Forge ja assume que todos
 // os objetos de um batcher compartilham a FORMA do rig. Dois esqueletos
 // diferentes sao dois batchers, e isso e a task do dia em que houver dois.
-inline Rig             gRig;
+inline Rig*            gRig = NULL; // do `forgeanim`, que e quem o solta
 inline AnimatedObject  gObjeto;
 inline SkeletonBatcher gBatcher;
 
@@ -203,12 +204,10 @@ inline void exit()
         detalhe::gPronto = false;
     }
 
-    // **Nesta ordem**: o objeto animado aponta para o rig, e o `Exit` dele so
-    // libera a propria alocacao — mas ler `mRig` depois de o esqueleto morrer
-    // seria a mesma familia de defeito que a revisao arquitetural achou nos
-    // subsistemas do casco ("morrem antes dos destrutores").
+    // O objeto aponta para o rig, que e do `forgeanim`: o casco chama o `exit` dele
+    // DEPOIS deste.
     detalhe::gObjeto.Exit();
-    detalhe::gRig.Exit();
+    detalhe::gRig = NULL;
 
     if (detalhe::gVbDeJuntas)
     {
@@ -240,12 +239,14 @@ inline void end() { detalhe::gCmd = NULL; }
 
 // --- carga do esqueleto (chamada pela CENA, fora do quadro) ---
 
-/// Carrega um `skeleton.ozz` do `AssetPipelineCmd -pa`, relativo ao
-/// `RD_ANIMATIONS` do PathStatement do jogo, e o poe na **pose de repouso**.
+/// Mostra um esqueleto que o `forgeanim::loadRig` carregou, na **pose de repouso**.
+///
+/// Ate a 0.33.0 recebia o arquivo e o lia de novo: eram duas copias do mesmo
+/// esqueleto, e nada garantia que fossem a mesma (task 32).
 ///
 /// ## O que acontece aqui, em ordem
 ///
-/// 1. `Rig::Initialize` le o arquivo e monta a hierarquia (nomes, pais, poses
+/// 1. o `forgeanim` ja leu o arquivo e montou a hierarquia (nomes, pais, poses
 ///    de repouso em espaco LOCAL);
 /// 2. `AnimatedObject::Initialize(rig, NULL)` aloca as matrizes por junta.
 ///    **O `NULL` e deliberado e seguro aqui**: `Initialize` so guarda o
@@ -268,7 +269,7 @@ inline void end() { detalhe::gCmd = NULL; }
 /// justamente as que a conferencia de hierarquia mais precisa ver.
 ///
 /// Tamanho proporcional e bonito; **tamanho que some e mentira**.
-[[nodiscard]] inline Handle loadSkeleton(const char* arquivoOzz)
+[[nodiscard]] inline Handle loadSkeleton(const forgeanim::RigHandle rig)
 {
     if (!detalhe::gEnabled)
     {
@@ -279,25 +280,15 @@ inline void end() { detalhe::gCmd = NULL; }
         LOGF(eERROR, "[forgeskeleton] ja ha um esqueleto carregado - este modulo suporta UM (ver ForgeSkeleton.h)");
         return kSemEsqueleto;
     }
-    if (arquivoOzz == NULL || arquivoOzz[0] == '\0')
+    detalhe::gRig = forgeanim::detalhe::rig(rig);
+    if (detalhe::gRig == NULL)
     {
-        LOGF(eERROR, "[forgeskeleton] loadSkeleton com caminho vazio");
-        return kSemEsqueleto;
-    }
-
-    detalhe::gRig.Initialize(RD_ANIMATIONS, arquivoOzz);
-    if (detalhe::gRig.mNumJoints == 0)
-    {
-        // O `Rig::Initialize` ja loga o erro dele, mas ele devolve `void`:
-        // quem nao conferir `mNumJoints` segue com um rig vazio e ve uma tela
-        // sem esqueleto, sem saber que o arquivo nao abriu.
-        LOGF(eERROR, "[forgeskeleton] '%s' nao carregou (RD_ANIMATIONS do PathStatement aponta para a pasta certa?)",
-             arquivoOzz);
+        LOGF(eERROR, "[forgeskeleton] loadSkeleton com esqueleto invalido - o loadRig falhou?");
         return kSemEsqueleto;
     }
     detalhe::gCarregado = true;
 
-    detalhe::gObjeto.Initialize(&detalhe::gRig, NULL);
+    detalhe::gObjeto.Initialize(detalhe::gRig, NULL);
     detalhe::gObjeto.ComputeBindPose(detalhe::gRaiz);
 
     // --- a geometria, e nenhuma linha dela e nossa ---
@@ -307,11 +298,11 @@ inline void end() { detalhe::gCmd = NULL; }
     generateQuad(juntas, &detalhe::gPontosDeJunta, detalhe::gDesc.raioDaJunta);
 
     detalhe::gPontosDeOsso = 0;
-    generateIndexedBonePoints(NULL, &detalhe::gPontosDeOsso, kLarguraDoOsso, detalhe::gRig.mNumJoints,
-                              &detalhe::gRig.mSkeleton.joint_parents()[0]);
+    generateIndexedBonePoints(NULL, &detalhe::gPontosDeOsso, kLarguraDoOsso, detalhe::gRig->mNumJoints,
+                              &detalhe::gRig->mSkeleton.joint_parents()[0]);
     float* ossos = (float*)tf_malloc(sizeof(float) * detalhe::gPontosDeOsso);
-    generateIndexedBonePoints(ossos, &detalhe::gPontosDeOsso, kLarguraDoOsso, detalhe::gRig.mNumJoints,
-                              &detalhe::gRig.mSkeleton.joint_parents()[0]);
+    generateIndexedBonePoints(ossos, &detalhe::gPontosDeOsso, kLarguraDoOsso, detalhe::gRig->mNumJoints,
+                              &detalhe::gRig->mSkeleton.joint_parents()[0]);
 
     BufferLoadDesc vbJuntas = {};
     vbJuntas.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
@@ -381,8 +372,8 @@ inline void end() { detalhe::gCmd = NULL; }
     }
     detalhe::gPronto = true;
 
-    LOGF(eINFO, "[forgeskeleton] '%s': %u juntas, raiz '%s' (indice %u)", arquivoOzz, detalhe::gRig.mNumJoints,
-         detalhe::gRig.mSkeleton.joint_names()[detalhe::gRig.mRootIndex], detalhe::gRig.mRootIndex);
+    LOGF(eINFO, "[forgeskeleton] %u juntas, raiz '%s' (indice %u)", detalhe::gRig->mNumJoints,
+         detalhe::gRig->mSkeleton.joint_names()[detalhe::gRig->mRootIndex], detalhe::gRig->mRootIndex);
     return 0u;
 }
 
@@ -399,34 +390,34 @@ inline void end() { detalhe::gCmd = NULL; }
 /// que so aparece quando alguem conta.
 [[nodiscard]] inline uint32_t jointCount()
 {
-    return detalhe::gCarregado ? detalhe::gRig.mNumJoints : 0u;
+    return detalhe::gCarregado ? detalhe::gRig->mNumJoints : 0u;
 }
 
 /// O nome da junta, como o `.ozz` o guarda. NULL fora de faixa.
 [[nodiscard]] inline const char* jointName(const uint32_t junta)
 {
-    if (!detalhe::gCarregado || junta >= detalhe::gRig.mNumJoints)
+    if (!detalhe::gCarregado || junta >= detalhe::gRig->mNumJoints)
     {
         return NULL;
     }
-    return detalhe::gRig.mSkeleton.joint_names()[junta];
+    return detalhe::gRig->mSkeleton.joint_names()[junta];
 }
 
 /// O indice do PAI, ou `-1` na raiz. `-1` tambem fora de faixa.
 [[nodiscard]] inline int32_t jointParent(const uint32_t junta)
 {
-    if (!detalhe::gCarregado || junta >= detalhe::gRig.mNumJoints)
+    if (!detalhe::gCarregado || junta >= detalhe::gRig->mNumJoints)
     {
         return -1;
     }
-    return (int32_t)detalhe::gRig.mSkeleton.joint_parents()[junta];
+    return (int32_t)detalhe::gRig->mSkeleton.joint_parents()[junta];
 }
 
 /// A posicao da junta em espaco de MUNDO, na pose atual (a de repouso, ate a
 /// animacao entrar). Origem fora de faixa.
 [[nodiscard]] inline vec3 jointPosition(const uint32_t junta)
 {
-    if (!detalhe::gCarregado || junta >= detalhe::gRig.mNumJoints)
+    if (!detalhe::gCarregado || junta >= detalhe::gRig->mNumJoints)
     {
         return vec3(0.0f, 0.0f, 0.0f);
     }
@@ -467,7 +458,7 @@ inline void setPose(const mat4* juntas, const uint32_t quantas)
     {
         return;
     }
-    detalhe::gPosado = juntas != NULL && quantas == detalhe::gRig.mNumJoints;
+    detalhe::gPosado = juntas != NULL && quantas == detalhe::gRig->mNumJoints;
     if (detalhe::gPosado)
     {
         for (uint32_t i = 0; i < quantas; ++i)

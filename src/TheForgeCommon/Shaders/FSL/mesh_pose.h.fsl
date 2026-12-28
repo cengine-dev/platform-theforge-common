@@ -31,4 +31,15 @@ Pose poseDoVertice(uint4 juntas, float4 pesos)
     return p;
 }
 
+float3 pontoNaPose(Pose p, float3 v)
+{
+    return p.c0 * v.x + p.c1 * v.y + p.c2 * v.z + p.c3;
+}
+
+// Sem a translacao. O fragment renormaliza.
+float3 direcaoNaPose(Pose p, float3 v)
+{
+    return p.c0 * v.x + p.c1 * v.y + p.c2 * v.z;
+}
+
 #endif
