@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.34.0)
+## Conteudo (0.35.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,15 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.35.0
+
+Soltar esqueleto e animacao (task 33). Quem ja usa o `forgeanim` nao muda nada.
+
+- **`forgeanim::unloadRig` e `unloadClip`** (EXPERIMENTAIS). O que um ator ou o
+  `forgeskeleton` ainda usa nao sai: a funcao devolve false e o registro diz por que.
+- **`forgeanim::stats()`**: quantos esqueletos, clipes e atores existem agora.
+- O registro so escreve `[FALTOU]` numa textura que foi pedida e nao veio.
 
 ### Novo na 0.34.0
 

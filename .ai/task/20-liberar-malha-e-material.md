@@ -73,7 +73,7 @@ desenhar nada. **Isso e pior do que o comportamento atual.**
 dois quadros. `maxMeshes`/`maxMaterials` tem de comportar.
 
 **Fora:** o `forgeanim` ainda nao libera esqueleto nem clipe, so ator. Eles sao
-poucos, compartilhados e ficam na CPU; carregue uma vez.
+poucos, compartilhados e ficam na CPU; carregue uma vez. (Mudou na 0.35.0, task 33.)
 
 ## Criterios de Aceite
 

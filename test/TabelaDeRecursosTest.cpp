@@ -114,3 +114,38 @@ TEST(TabelaDeRecursosSemEsperaTest, AVagaVoltaNaHoraEOHandleAntigoNaoVale)
     EXPECT_TRUE(tabela.vale(novo));
     EXPECT_FALSE(tabela.vale(TabelaDeRecursos::kInvalido));
 }
+
+// Um esqueleto e os atores que o usam.
+TEST(TabelaDeRecursosPresaTest, OPresoSoSaiDepoisQueTodosLargam)
+{
+    TabelaDeRecursos tabela{ 1 };
+    const uint32_t   rig = tabela.ocupar();
+    tabela.prender(rig);
+    tabela.prender(rig);
+
+    EXPECT_FALSE(tabela.aposentar(rig, 0));
+    EXPECT_TRUE(tabela.vale(rig)); // recusado, e continua servindo a quem o usa
+    tabela.largar(rig);
+    EXPECT_FALSE(tabela.aposentar(rig, 0));
+    tabela.largar(rig);
+    EXPECT_TRUE(tabela.aposentar(rig, 0));
+    tabela.passarQuadro([](uint32_t) {});
+
+    // O proximo dono da vaga nasce solto, e o handle antigo nao o prende nem larga.
+    const uint32_t novo = tabela.ocupar();
+    tabela.prender(rig);
+    EXPECT_EQ(tabela.presos(novo), 0u);
+    tabela.prender(novo);
+    tabela.largar(rig);
+    EXPECT_EQ(tabela.presos(novo), 1u);
+}
+
+TEST(TabelaDeRecursosPresaTest, LargarAMaisNaoDaAVolta)
+{
+    TabelaDeRecursos tabela{ 1 };
+    const uint32_t   h = tabela.ocupar();
+    tabela.largar(h);
+    EXPECT_EQ(tabela.presos(h), 0u);
+    EXPECT_EQ(tabela.presos(TabelaDeRecursos::kInvalido), 0u);
+    EXPECT_TRUE(tabela.aposentar(h, 0));
+}

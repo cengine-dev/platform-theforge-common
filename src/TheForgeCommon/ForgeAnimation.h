@@ -41,10 +41,10 @@ namespace forgeanim {
 
 static_assert(kMaxFaixas == MAX_NUM_CLIPS, "o teto de clipes do The-Forge mudou");
 
+/// Os tres sao da `TabelaDeRecursos`: o handle do que ja foi solto nao passa a
+/// apontar para quem ocupou o lugar.
 using RigHandle = uint32_t;
 using ClipHandle = uint32_t;
-/// Da `TabelaDeRecursos`: o handle de um ator destruido nao passa a apontar para o
-/// ator que ocupou o lugar dele.
 using ActorHandle = uint32_t;
 inline constexpr uint32_t kInvalido = 0xffffffffu;
 
@@ -57,6 +57,8 @@ namespace detalhe {
 struct Ator
 {
     uint32_t          faixas = 0; // zero = vaga livre
+    RigHandle         rig = kInvalido;
+    ClipHandle        clipes[kMaxFaixas] = {};
     bool              falhaLogada = false;
     AnimatedObject    objeto;
     Animation         animacao;
@@ -64,15 +66,21 @@ struct Ator
     TransicaoDeClipes transicao;
 };
 
-inline Rig      gRigs[kMaxRigs];
-inline uint32_t gRigCount = 0;
-inline Clip     gClipes[kMaxClipes];
-inline uint32_t gClipeCount = 0;
-inline Ator     gAtores[kMaxAtores];
+inline Rig              gRigs[kMaxRigs];
+inline Clip             gClipes[kMaxClipes];
+inline Ator             gAtores[kMaxAtores];
+inline TabelaDeRecursos gVagasDeRig{ kMaxRigs };
+inline TabelaDeRecursos gVagasDeClipe{ kMaxClipes };
 inline TabelaDeRecursos gVagasDeAtor{ kMaxAtores };
 
-/// O esqueleto carregado, para o `forgeskeleton`. NULL para handle invalido.
-inline Rig* rig(const RigHandle h) { return h < gRigCount ? &gRigs[h] : NULL; }
+/// O esqueleto carregado. NULL para handle invalido. Quem guardar o ponteiro
+/// (o `forgeskeleton`) tem de `prender` o handle em `gVagasDeRig`.
+inline Rig* rig(const RigHandle h) { return gVagasDeRig.vale(h) ? &gRigs[TabelaDeRecursos::vagaDe(h)] : NULL; }
+
+inline Clip* clipe(const ClipHandle h)
+{
+    return gVagasDeClipe.vale(h) ? &gClipes[TabelaDeRecursos::vagaDe(h)] : NULL;
+}
 
 inline Ator* ator(const ActorHandle h)
 {
@@ -109,7 +117,38 @@ inline void soltar(Ator& a)
     a.animacao.Exit();
     a.animacao = Animation();
     a.objeto.Exit();
+    gVagasDeRig.largar(a.rig);
+    for (uint32_t i = 0; i < a.faixas; ++i)
+    {
+        gVagasDeClipe.largar(a.clipes[i]);
+    }
     a.faixas = 0;
+}
+
+// O `Exit` dos dois solta a memoria e deixa a contagem de juntas e a duracao: na
+// vaga reaproveitada, um arquivo que falta pareceria carregado. Dai o objeto novo.
+inline void soltarRig(const uint32_t vaga)
+{
+    gRigs[vaga].Exit();
+    gRigs[vaga] = Rig();
+}
+inline void soltarClipe(const uint32_t vaga)
+{
+    gClipes[vaga].Exit();
+    gClipes[vaga] = Clip();
+}
+
+/// Zero quadros de espera: nada da animacao esta na GPU.
+inline bool soltarSeLivre(TabelaDeRecursos& vagas, const uint32_t h, void (*const soltar)(uint32_t), const char* oQue)
+{
+    if (const uint32_t usos = vagas.presos(h); usos > 0)
+    {
+        LOGF(eERROR, "[forgeanim] %s em uso por %u nao pode ser solto - destrua os atores antes", oQue, usos);
+        return false;
+    }
+    const bool soltou = vagas.aposentar(h, 0);
+    vagas.passarQuadro(soltar);
+    return soltou;
 }
 
 } // namespace detalhe
@@ -117,20 +156,33 @@ inline void soltar(Ator& a)
 /// Carrega um `skeleton.ozz`, relativo ao `RD_ANIMATIONS`.
 [[nodiscard]] inline RigHandle loadRig(const char* arquivo)
 {
-    if (detalhe::gRigCount >= kMaxRigs)
+    const RigHandle h = detalhe::gVagasDeRig.ocupar();
+    if (h == kInvalido)
     {
         LOGF(eERROR, "[forgeanim] limite de %u esqueletos carregando '%s'", kMaxRigs, arquivo);
         return kInvalido;
     }
-    Rig& rig = detalhe::gRigs[detalhe::gRigCount];
+    Rig& rig = *detalhe::rig(h);
     rig.Initialize(RD_ANIMATIONS, arquivo);
     if (rig.mNumJoints == 0)
     {
         LOGF(eERROR, "[forgeanim] esqueleto '%s' nao carregou", arquivo);
+        detalhe::soltarSeLivre(detalhe::gVagasDeRig, h, detalhe::soltarRig, "esqueleto");
         return kInvalido;
     }
     LOGF(eINFO, "[forgeanim] esqueleto '%s': %u juntas", arquivo, rig.mNumJoints);
-    return detalhe::gRigCount++;
+    return h;
+}
+
+/// Solta um esqueleto. **EXPERIMENTAL** (cengine, ADR 0004), com o `unloadClip`: vistos
+/// na cena 4 do `diorama`, esperam a arena com fases.
+///
+/// Quem o usa (um ator, ou o `forgeskeleton`) tem de sair antes: em uso, ele FICA, com
+/// log, e a funcao devolve false. A memoria e a vaga voltam na hora: nada disto esta na
+/// GPU. Handle invalido ou ja solto devolve false, calado.
+inline bool unloadRig(const RigHandle h)
+{
+    return detalhe::soltarSeLivre(detalhe::gVagasDeRig, h, detalhe::soltarRig, "esqueleto");
 }
 
 /// O indice da junta com este nome (o do osso no Blender), para ler em
@@ -139,7 +191,8 @@ inline void soltar(Ator& a)
 /// `kInvalido` quando nao ha, com log. **Conferir antes de usar como indice.**
 [[nodiscard]] inline uint32_t findJoint(const RigHandle rig, const char* nome)
 {
-    const int32_t junta = rig < detalhe::gRigCount ? detalhe::gRigs[rig].FindJoint(nome) : -1;
+    Rig* const    r = detalhe::rig(rig);
+    const int32_t junta = r ? r->FindJoint(nome) : -1;
     if (junta < 0)
     {
         LOGF(eERROR, "[forgeanim] o esqueleto nao tem a junta '%s'", nome);
@@ -151,34 +204,42 @@ inline void soltar(Ator& a)
 /// Carrega um clipe, relativo ao `RD_ANIMATIONS`.
 [[nodiscard]] inline ClipHandle loadClip(const char* arquivo)
 {
-    if (detalhe::gClipeCount >= kMaxClipes)
+    const ClipHandle h = detalhe::gVagasDeClipe.ocupar();
+    if (h == kInvalido)
     {
         LOGF(eERROR, "[forgeanim] limite de %u clipes carregando '%s'", kMaxClipes, arquivo);
         return kInvalido;
     }
-    Clip& clipe = detalhe::gClipes[detalhe::gClipeCount];
+    Clip& clipe = *detalhe::clipe(h);
     clipe.Initialize(RD_ANIMATIONS, arquivo, NULL);
     if (!(clipe.GetDuration() > 0.0f))
     {
         LOGF(eERROR, "[forgeanim] clipe '%s' nao carregou", arquivo);
+        detalhe::soltarSeLivre(detalhe::gVagasDeClipe, h, detalhe::soltarClipe, "clipe");
         return kInvalido;
     }
     LOGF(eINFO, "[forgeanim] clipe '%s': %.3f s", arquivo, (double)clipe.GetDuration());
-    return detalhe::gClipeCount++;
+    return h;
+}
+
+/// Solta um clipe. As regras sao as do `unloadRig`.
+inline bool unloadClip(const ClipHandle h)
+{
+    return detalhe::soltarSeLivre(detalhe::gVagasDeClipe, h, detalhe::soltarClipe, "clipe");
 }
 
 /// Cria um ator. A posicao de cada clipe em `clipes` e a FAIXA dele no `play`.
 /// Comeca tocando a faixa 0, em laco.
 [[nodiscard]] inline ActorHandle createActor(const RigHandle rig, const ClipHandle* clipes, const uint32_t quantos)
 {
-    if (rig >= detalhe::gRigCount || clipes == NULL || quantos == 0 || quantos > kMaxFaixas)
+    if (detalhe::rig(rig) == NULL || clipes == NULL || quantos == 0 || quantos > kMaxFaixas)
     {
         LOGF(eERROR, "[forgeanim] createActor com esqueleto ou lista de clipes invalida (%u clipes)", quantos);
         return kInvalido;
     }
     for (uint32_t i = 0; i < quantos; ++i)
     {
-        if (clipes[i] >= detalhe::gClipeCount)
+        if (detalhe::clipe(clipes[i]) == NULL)
         {
             LOGF(eERROR, "[forgeanim] createActor: a faixa %u nao tem clipe - o loadClip falhou?", i);
             return kInvalido;
@@ -195,15 +256,18 @@ inline void soltar(Ator& a)
     detalhe::Ator& a = detalhe::gAtores[TabelaDeRecursos::vagaDe(h)];
     a.faixas = quantos;
     a.falhaLogada = false;
-
+    a.rig = rig;
+    detalhe::gVagasDeRig.prender(rig);
 
     AnimationDesc desc = {};
-    desc.mRig = &detalhe::gRigs[rig];
+    desc.mRig = detalhe::rig(rig);
     desc.mNumLayers = quantos;
     desc.mBlendType = BlendType::MANUAL; // os pesos sao da TransicaoDeClipes
     for (uint32_t i = 0; i < quantos; ++i)
     {
-        Clip& clipe = detalhe::gClipes[clipes[i]];
+        Clip& clipe = *detalhe::clipe(clipes[i]);
+        a.clipes[i] = clipes[i];
+        detalhe::gVagasDeClipe.prender(clipes[i]);
         a.controles[i] = ClipController();
         a.controles[i].Initialize(clipe.GetDuration());
         desc.mLayerProperties[i].mClip = &clipe;
@@ -312,6 +376,18 @@ inline void setTime(const ActorHandle h, const float segundos)
     return a ? a->objeto.mRig->mNumJoints : 0u;
 }
 
+/// Quantos existem agora. Subindo a cada troca de cena, alguem esqueceu de soltar.
+struct Stats
+{
+    uint32_t rigs = 0;
+    uint32_t clipes = 0;
+    uint32_t atores = 0;
+};
+[[nodiscard]] inline Stats stats()
+{
+    return { detalhe::gVagasDeRig.vivos(), detalhe::gVagasDeClipe.vivos(), detalhe::gVagasDeAtor.vivos() };
+}
+
 /// Solta tudo. Chamado pelo casco.
 inline void exit()
 {
@@ -323,16 +399,16 @@ inline void exit()
         }
     }
     detalhe::gVagasDeAtor.iniciar(kMaxAtores);
-    for (uint32_t i = 0; i < detalhe::gClipeCount; ++i)
+    for (uint32_t i = 0; i < kMaxClipes; ++i)
     {
-        detalhe::gClipes[i].Exit();
+        detalhe::soltarClipe(i);
     }
-    for (uint32_t i = 0; i < detalhe::gRigCount; ++i)
+    for (uint32_t i = 0; i < kMaxRigs; ++i)
     {
-        detalhe::gRigs[i].Exit();
+        detalhe::soltarRig(i);
     }
-    detalhe::gClipeCount = 0;
-    detalhe::gRigCount = 0;
+    detalhe::gVagasDeClipe.iniciar(kMaxClipes);
+    detalhe::gVagasDeRig.iniciar(kMaxRigs);
 }
 
 } // namespace forgeanim

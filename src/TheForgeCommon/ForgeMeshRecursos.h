@@ -360,8 +360,8 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
     detalhe::ligarMaterial(vaga + 1u, cor ? cor : detalhe::gCorPadrao, normal ? normal : detalhe::gNormalPadrao);
 
     LOGF(eINFO, "[forgemesh] material %u: cor='%s'%s normal='%s'%s", vaga,
-         material.baseColorPath ? material.baseColorPath : "(padrao)", cor ? "" : " [FALTOU]",
-         material.normalPath ? material.normalPath : "(padrao)", normal ? "" : " [FALTOU]");
+         material.baseColorPath ? material.baseColorPath : "(padrao)", material.baseColorPath && !cor ? " [FALTOU]" : "",
+         material.normalPath ? material.normalPath : "(padrao)", material.normalPath && !normal ? " [FALTOU]" : "");
     return h;
 }
 

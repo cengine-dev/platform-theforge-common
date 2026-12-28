@@ -115,6 +115,7 @@ inline uint32_t        gSampleQuality = 0;
 // os objetos de um batcher compartilham a FORMA do rig. Dois esqueletos
 // diferentes sao dois batchers, e isso e a task do dia em que houver dois.
 inline Rig*            gRig = NULL; // do `forgeanim`, que e quem o solta
+inline forgeanim::RigHandle gRigPreso = forgeanim::kInvalido; // enquanto o mostramos, ele fica
 inline AnimatedObject  gObjeto;
 inline SkeletonBatcher gBatcher;
 
@@ -208,6 +209,8 @@ inline void exit()
     // DEPOIS deste.
     detalhe::gObjeto.Exit();
     detalhe::gRig = NULL;
+    forgeanim::detalhe::gVagasDeRig.largar(detalhe::gRigPreso);
+    detalhe::gRigPreso = forgeanim::kInvalido;
 
     if (detalhe::gVbDeJuntas)
     {
@@ -287,6 +290,8 @@ inline void end() { detalhe::gCmd = NULL; }
         return kSemEsqueleto;
     }
     detalhe::gCarregado = true;
+    detalhe::gRigPreso = rig;
+    forgeanim::detalhe::gVagasDeRig.prender(rig);
 
     detalhe::gObjeto.Initialize(detalhe::gRig, NULL);
     detalhe::gObjeto.ComputeBindPose(detalhe::gRaiz);

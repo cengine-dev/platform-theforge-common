@@ -5,10 +5,12 @@
 // Sem The-Forge: a suite do `diorama` a
 // cobre.
 //
-// Resolve dois problemas de liberar um recurso no meio do jogo:
+// Resolve tres problemas de liberar um recurso no meio do jogo:
 //
 // - **a GPU ainda esta desenhando os quadros anteriores.** O recurso e aposentado
 //   na hora e solto alguns quadros depois, sem parar para esperar;
+// - **outro recurso pode depender dele**, como um ator do esqueleto. Quem depende o
+//   `prender`, e preso ele nao se aposenta;
 // - **alguem pode ter guardado o handle.** Cada vaga tem uma geracao, que muda ao
 //   ser aposentada: o handle antigo deixa de valer, e nao passa a apontar para o
 //   recurso que ocupou o lugar.
@@ -54,10 +56,10 @@ public:
     }
 
     /// O handle deixa de valer agora; a vaga so volta depois de `quadros` chamadas
-    /// de `passarQuadro`. False se ele ja nao valia.
+    /// de `passarQuadro`. False se ele ja nao valia, ou se alguem o prende.
     bool aposentar(const uint32_t handle, const uint32_t quadros)
     {
-        if (!vale(handle))
+        if (!vale(handle) || presos(handle) > 0)
         {
             return false;
         }
@@ -66,6 +68,26 @@ public:
         v.quadros = quadros;
         v.geracao = (v.geracao + 1u) & 0xffffu;
         return true;
+    }
+
+    /// Mais um que depende dele. Cada `prender` pede um `largar`.
+    void prender(const uint32_t handle)
+    {
+        if (vale(handle))
+        {
+            ++m_vagas[vagaDe(handle)].presos;
+        }
+    }
+    void largar(const uint32_t handle)
+    {
+        if (presos(handle) > 0)
+        {
+            --m_vagas[vagaDe(handle)].presos;
+        }
+    }
+    [[nodiscard]] uint32_t presos(const uint32_t handle) const
+    {
+        return vale(handle) ? m_vagas[vagaDe(handle)].presos : 0u;
     }
 
     /// Uma vez por quadro. Chama `soltar(vaga)` para cada recurso que a GPU ja
@@ -98,6 +120,7 @@ private:
     {
         uint32_t geracao = 0;
         uint32_t quadros = 0;
+        uint32_t presos = 0;
         Estado   estado = Estado::Livre;
     };
 
