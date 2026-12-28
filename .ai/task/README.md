@@ -42,6 +42,7 @@ The Forge usado pelos jogos de estudo.
 | 33 | [Soltar esqueleto e animacao](33-soltar-animacao.md) | **done** (0.35.0) | Plataforma / 3D |
 | 34 | [O pacote de recursos](34-pacote-de-recursos.md) | **done** (0.36.0) | Plataforma / 3D |
 | 35 | [A troca de cenario](35-a-troca-de-cenario.md) | **done** (0.37.0) | Plataforma / 3D |
+| 36 | [Na divisa com o jogo](36-na-divisa-com-o-jogo.md) | **done** (0.38.0) | Plataforma |
 
 ## As tres tasks de DIVIDA (15-17), registradas em 2026-09-06
 

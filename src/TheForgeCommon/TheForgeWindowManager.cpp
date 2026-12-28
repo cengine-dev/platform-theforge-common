@@ -298,6 +298,33 @@ LRESULT CALLBACK wmWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+/// A placa de video parou de responder e o Windows reiniciou o driver: tudo o que
+/// estava nela se perdeu, e o casco nao sabe recriar. Avisa e fecha (task 36).
+///
+/// Continuar, como ate a 0.37.0, repetia o erro a cada quadro e acabava em acesso
+/// invalido, na primeira carga.
+void fecharSeAPlacaCaiu(const char* nomeDoJogo)
+{
+    const HRESULT motivo = pRenderer->mDx.pDevice->GetDeviceRemovedReason();
+    if (SUCCEEDED(motivo))
+    {
+        return;
+    }
+    LOGF(eERROR, "[wm] a placa de video parou de responder (0x%08X): o jogo vai fechar", (uint32_t)motivo);
+
+    wchar_t titulo[128] = {};
+    MultiByteToWideChar(CP_UTF8, 0, nomeDoJogo, -1, titulo, 127);
+    MessageBoxW(gHwnd,
+                L"A placa de v\u00EDdeo parou de responder, e o jogo precisa fechar.\n\n"
+                L"Se isso tamb\u00E9m acontece em outros programas, a causa costuma ser o driver, a BIOS ou a "
+                L"pr\u00F3pria placa.",
+                titulo, MB_OK | MB_ICONERROR);
+
+    // Sem destrutores: eles pediriam coisas a uma placa que nao responde. O Windows
+    // recolhe tudo.
+    std::_Exit(EXIT_FAILURE);
+}
+
 void pumpMessages()
 {
     MSG msg;
@@ -608,13 +635,16 @@ void TheForgeWindowManager::update()
 
     acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &gFrameImageIndex);
 
-    RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[gFrameImageIndex];
     gFrameElem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 
     FenceStatus fenceStatus;
     getFenceStatus(pRenderer, gFrameElem.pFence, &fenceStatus);
     if (fenceStatus == FENCE_STATUS_INCOMPLETE)
         waitForFences(pRenderer, 1, &gFrameElem.pFence);
+
+    // Antes de usar a imagem: com a placa caida, o indice dela nem e valido.
+    fecharSeAPlacaCaiu(m_desc.appName);
+    RenderTarget* pRenderTarget = pSwapChain->ppRenderTargets[gFrameImageIndex];
 
     resetCmdPool(pRenderer, gFrameElem.pCmdPool);
 
@@ -691,6 +721,7 @@ void TheForgeWindowManager::present()
     submitDesc.ppWaitSemaphores = waitSemaphores;
     submitDesc.pSignalFence = gFrameElem.pFence;
     queueSubmit(pGraphicsQueue, &submitDesc);
+    fecharSeAPlacaCaiu(m_desc.appName); // o `queuePresent` esperaria cinco segundos
 
     QueuePresentDesc presentDesc = {};
     presentDesc.mIndex = (uint8_t)gFrameImageIndex;

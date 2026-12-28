@@ -121,6 +121,10 @@ struct Target
 /// cor de uma cena nao sobra na seguinte. Peca a cada quadro, junto com a luz.
 void setClearColor(float r, float g, float b);
 
+/// Bytes de memoria de video em uso pelo programa. Percorre o alocador: para o log e
+/// para conferir, e nao para todo quadro.
+[[nodiscard]] uint64_t gpuMemoryUsed();
+
 // --- o passe de OVERLAY (task 10) ---
 
 /// Fecha o passe 3D e abre o passe de overlay: **cor sem profundidade**,
@@ -233,6 +237,17 @@ inline void setClearColor(const float r, const float g, const float b)
 {
     detalhe::gCorDeFundo = { { r, g, b, 1.0f } };
     detalhe::gTemCorDeFundo = true;
+}
+
+inline uint64_t gpuMemoryUsed()
+{
+    uint64_t usada = 0;
+    uint64_t reservada = 0;
+    if (detalhe::gRenderer != NULL)
+    {
+        calculateMemoryUse(detalhe::gRenderer, &usada, &reservada);
+    }
+    return usada;
 }
 
 inline bool takeClearColor(ClearValue& cor)

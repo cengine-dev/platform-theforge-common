@@ -294,6 +294,22 @@ inline void drawBillboard(const Billboard& b)
     ++detalhe::gCurrent.billboards;
 }
 
+// --- as mesmas, com a matriz da engine (task 36) ---
+
+inline void setCamera(const cengine::math3d::Mat4& viewProj) { setCamera(deColunaMaior(viewProj.m)); }
+
+inline void draw(const Handle h, const cengine::math3d::Mat4& model, const MaterialHandle material = kSemMaterial)
+{
+    draw(h, deColunaMaior(model.m), material);
+}
+
+/// As juntas continuam a ser as do `forgeanim`.
+inline void drawSkinned(const Handle h, const cengine::math3d::Mat4& model, const mat4* juntas,
+                        const uint32_t quantasJuntas, const MaterialHandle material = kSemMaterial)
+{
+    drawSkinned(h, deColunaMaior(model.m), juntas, quantasJuntas, material);
+}
+
 inline Stats lastFrameStats()
 {
     // O teto e respondido na LEITURA, e nao acumulado: assim o primeiro quadro

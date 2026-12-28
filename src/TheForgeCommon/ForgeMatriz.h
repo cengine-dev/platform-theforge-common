@@ -2,10 +2,8 @@
 
 // A ponte entre a matriz da engine e a do The-Forge (cengine, task 32, parte C).
 //
-// Os dois lados falam `float[16]` em coluna-maior, entao nem a cengine conhece o
-// The-Forge nem este casco conhece a cengine:
-//
-//     forgemesh::draw(malha, deColunaMaior(matriz.m), material);
+// Os dois lados falam `float[16]` em coluna-maior. Para desenhar nao precisa dela: o
+// `forgemesh` aceita a matriz da engine. Serve a quem multiplica pela de uma junta.
 //
 // **Nao ha transposicao, e e esse o ponto.** Transpor por engano da uma imagem
 // plausivel e errada; por isso a conversao mora num lugar so, e nao em cada cena.

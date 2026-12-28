@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.37.0)
+## Conteudo (0.38.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,20 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.38.0
+
+O que o `diorama` e a arena repetiam (task 36). Quem ja usa o casco nao muda nada.
+
+- **`SubsistemasDoForge`** (`ForgeSubsistemas.h`): memoria, arquivos e log do The-Forge
+  abrem no comeco do `main` e fecham no fim, na ordem certa. Traz tambem os simbolos do
+  Agility SDK.
+- **`forgemesh::draw`, `drawSkinned` e `setCamera` aceitam a `Mat4` da `cengine`.** A
+  forma com a `mat4` do The-Forge continua.
+- **`forgeframe::gpuMemoryUsed()`**: a memoria de video em uso.
+- **Quando a placa de video para de responder, o jogo avisa e fecha.** Antes ele insistia
+  por varios segundos e caia com acesso invalido. Vale para todos os jogos.
+- Nada mais e EXPERIMENTAL: a arena usa o `PacoteDeRecursos` e os quatro `unload`.
 
 ### Novo na 0.37.0
 
