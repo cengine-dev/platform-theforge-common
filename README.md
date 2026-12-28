@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.31.0)
+## Conteudo (0.31.1)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,14 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.31.1
+
+A revisao que fecha o ciclo dos projeteis (cengine, ADR 0004). So os cabecalhos.
+
+- **Deixa de ser EXPERIMENTAL** o que a arena usou: luz pontual, rastro,
+  `findJoint` e `paraColunaMaior`.
+- **Continua**: `unloadMesh` e `unloadMaterial`, com a razao no cabecalho.
 
 ### Novo na 0.31.0
 

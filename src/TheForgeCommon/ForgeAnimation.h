@@ -137,8 +137,7 @@ inline void soltar(Ator& a)
 }
 
 /// O indice da junta com este nome (o do osso no Blender), para ler em
-/// `jointMatrices`: e como se acha a mao (task 28). **EXPERIMENTAL** (cengine, ADR
-/// 0004). Percorre os nomes: chamar uma vez, ao carregar.
+/// `jointMatrices`: e como se acha a mao (task 28). Percorre os nomes: chamar uma vez, ao carregar.
 ///
 /// `kInvalido` quando nao ha, com log. **Conferir antes de usar como indice.**
 [[nodiscard]] inline uint32_t findJoint(const RigHandle rig, const char* nome)

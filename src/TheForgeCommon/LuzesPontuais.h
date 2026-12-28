@@ -3,7 +3,7 @@
 // LuzesPontuais — quais luzes do quadro valem, quando ha mais do que cabem
 // (task 27).
 //
-// **EXPERIMENTAL** (cengine, ADR 0004). So conta, sem The-Forge: a suite do
+// So conta, sem The-Forge: a suite do
 // `diorama` a cobre.
 //
 // Cada ponto da tela soma todas as luzes, entao ha um teto. O que passa dele nao e

@@ -35,8 +35,7 @@ struct Explosao
     float brilho = 1.0f;
 };
 
-/// Um rastro: `porSegundo` particulas deixadas pelo caminho. **EXPERIMENTAL**
-/// (cengine, ADR 0004).
+/// Um rastro: `porSegundo` particulas deixadas pelo caminho.
 struct Rastro
 {
     float    porSegundo = 80.0f;

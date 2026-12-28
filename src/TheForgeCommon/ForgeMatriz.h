@@ -19,7 +19,6 @@
 }
 
 /// A volta: a junta de um esqueleto vira pai no `attach` da engine (task 28).
-/// **EXPERIMENTAL** (cengine, ADR 0004).
 ///
 ///     Mat4 mao;
 ///     paraColunaMaior(deColunaMaior(corpo.m) * forgeanim::jointMatrices(ator)[junta], mao.m);

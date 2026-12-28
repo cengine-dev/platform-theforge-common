@@ -1336,8 +1336,7 @@ inline void setAmbient(const Ambient& ambiente)
     }
 }
 
-/// Acende uma luz pontual NESTE quadro (task 27). **EXPERIMENTAL** (cengine, ADR
-/// 0004). Como o `draw`: chamar todo quadro, antes do primeiro texto.
+/// Acende uma luz pontual NESTE quadro (task 27). Como o `draw`: chamar todo quadro, antes do primeiro texto.
 ///
 /// Pode pedir quantas quiser: ficam as `kMaxLuzesPontuais` que mais aparecem.
 inline void addPointLight(const PointLight& luz)

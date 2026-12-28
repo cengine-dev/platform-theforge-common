@@ -102,7 +102,7 @@ struct Ambient
     float intensity = 1.0f;
 };
 
-/// Uma luz PONTUAL: uma bola de fogo, uma tocha (task 27). **EXPERIMENTAL.**
+/// Uma luz PONTUAL: uma bola de fogo, uma tocha (task 27).
 ///
 /// Ilumina para todo lado e **nao faz sombra**: atravessa parede. Vale so para o
 /// quadro em que foi pedida.

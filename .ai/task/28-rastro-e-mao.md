@@ -1,6 +1,6 @@
 # 28 - Rastro, e achar a mão
 
-- **Status:** done (0.30.0, experimental), vista na cena 8 do `diorama` em 2026-12-28
+- **Status:** done (0.30.0), vista na cena 8 do `diorama` e usada na arena em 2026-12-28
 - **Categoria:** Plataforma / 3D
 - **Roteiro dos projéteis:** etapa 3
 
@@ -28,4 +28,4 @@
 
 Encostado numa parede fina, a mão já está do outro lado, e o tiro nasceria lá. O
 caminho tem de começar no peito: `SaidaDoTiro.h`, no `diorama`, faz isso com a
-`sweep`. A arena vai precisar do mesmo.
+`sweep`. A arena precisou do mesmo.
