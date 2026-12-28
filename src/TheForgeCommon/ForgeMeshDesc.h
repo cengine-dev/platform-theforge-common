@@ -41,13 +41,11 @@ struct MeshBatcherDesc
 
     /// Quantos objetos podem ser desenhados por quadro.
     ///
-    /// **64 e nao 512** (o numero que a spec da task supunha): ha um constant
-    /// buffer por (quadro em voo x instancia), entao 512 seriam 1024 alocacoes
-    /// para uma porta que nenhum consumidor usa com mais de um punhado de
-    /// objetos. Estourou, dropa o desenho e loga uma vez -- e o `Stats::dropped`
-    /// diz quanto sumiu, porque **corpo que some sem erro visivel e o pior jeito
-    /// de errar**.
-    uint32_t maxInstances = 64;
+    /// Cada um custa 256 bytes por quadro em voo (task 17): com 1024 sao 512 KB ao
+    /// todo. Estourou, dropa o desenho e loga uma vez -- e o `Stats::dropped` diz
+    /// quanto sumiu, porque **corpo que some sem erro visivel e o pior jeito de
+    /// errar**.
+    uint32_t maxInstances = 1024;
 
     /// Quantas malhas distintas podem estar carregadas ao mesmo tempo.
     uint32_t maxMeshes = 16;

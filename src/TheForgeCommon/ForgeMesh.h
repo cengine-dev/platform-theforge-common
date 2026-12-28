@@ -273,7 +273,8 @@ inline DescriptorSet* gConjuntoDoObjeto = NULL;  // a modelo: frameCount x maxIn
 
 inline Buffer** gCbDoQuadro = NULL;    // frameCount
 inline Buffer** gCbDoMaterial = NULL;  // maxMaterials + 1
-inline Buffer** gCbDoObjeto = NULL;    // frameCount x maxInstances
+inline Buffer** gCbDoObjeto = NULL;    // frameCount, com maxInstances trechos cada
+inline uint32_t gPassoDoObjeto = 0;    // bytes de um trecho ao seguinte
 inline Buffer** gBufDeJuntas = NULL;   // frameCount, com maxJuntas matrizes cada
 inline uint32_t gJuntasUsadas = 0;     // neste quadro
 
@@ -421,6 +422,33 @@ inline void escreverCb(Buffer* destino, const T& dado)
     beginUpdateResource(&atualizacao);
     memcpy(atualizacao.pMappedData, &dado, sizeof(T));
     endUpdateResource(&atualizacao);
+}
+
+/// Os objetos do quadro num buffer SO, um trecho por objeto (task 17).
+///
+/// Ate a 0.30.0 era um buffer por objeto, e o D3D12 da no minimo 64 KB a cada um:
+/// mil objetos eram 128 MB para guardar 160 KB.
+inline Buffer** criarBuffersDeObjeto(const uint32_t quadros, const uint32_t objetos)
+{
+    // O descritor de um uniforme so comeca em multiplo disto (256 no D3D12).
+    const uint32_t alinhamento = gRenderer->pGpu->mUniformBufferAlignment;
+    gPassoDoObjeto = ((uint32_t)sizeof(UniformeDoObjeto) + alinhamento - 1u) / alinhamento * alinhamento;
+
+    Buffer** buffers = (Buffer**)tf_calloc(quadros, sizeof(Buffer*));
+    for (uint32_t i = 0; i < quadros; ++i)
+    {
+        BufferLoadDesc desc = {};
+        desc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        desc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+        // Sem o descritor do buffer INTEIRO, que passaria do maximo de um
+        // uniforme (64 KB): cada trecho ganha o seu.
+        desc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT | BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION;
+        desc.mDesc.mSize = (uint64_t)gPassoDoObjeto * (objetos > 0 ? objetos : 1u);
+        desc.mDesc.pName = "ForgeMesh objetos";
+        desc.ppBuffer = &buffers[i];
+        addResource(&desc, NULL);
+    }
+    return buffers;
 }
 
 /// Quantas matrizes o buffer de juntas tem. Com o skinning desligado sobra UMA:
@@ -642,8 +670,7 @@ inline void load(const ReloadDesc* reloadDesc, const TinyImageFormat colorFormat
         // ---- PerDraw: a matriz de modelo, uma por (quadro x instancia) ----
         DescriptorSetDesc objetoDesc = SRT_SET_DESC(MeshSrtData, PerDraw, trechos, 0);
         addDescriptorSet(detalhe::gRenderer, &objetoDesc, &detalhe::gConjuntoDoObjeto);
-        detalhe::gCbDoObjeto =
-            detalhe::criarConstantBuffers(trechos, sizeof(UniformeDoObjeto), "ForgeMesh CB objeto");
+        detalhe::gCbDoObjeto = detalhe::criarBuffersDeObjeto(quadros, detalhe::gDesc.maxInstances);
 
         // ---- PerBatch: o material ----
         DescriptorSetDesc materialDesc = SRT_SET_DESC(MeshSrtData, PerBatch, materiais, 0);
@@ -664,9 +691,13 @@ inline void load(const ReloadDesc* reloadDesc, const TinyImageFormat colorFormat
         }
         for (uint32_t i = 0; i < trechos; ++i)
         {
+            DescriptorDataRange trecho = {};
+            trecho.mOffset = (i % detalhe::gDesc.maxInstances) * detalhe::gPassoDoObjeto;
+            trecho.mSize = (uint32_t)sizeof(UniformeDoObjeto);
             DescriptorData p = {};
             p.mIndex = SRT_RES_IDX(MeshSrtData, PerDraw, gObjeto);
-            p.ppBuffers = &detalhe::gCbDoObjeto[i];
+            p.ppBuffers = &detalhe::gCbDoObjeto[i / detalhe::gDesc.maxInstances];
+            p.pRanges = &trecho;
             updateDescriptorSet(detalhe::gRenderer, i, detalhe::gConjuntoDoObjeto, 1, &p);
         }
 
@@ -829,10 +860,9 @@ inline void unload(const ReloadDesc* reloadDesc)
 
     if (reloadDesc->mType & RELOAD_TYPE_SHADER)
     {
-        const uint32_t trechos = detalhe::gDesc.frameCount * detalhe::gDesc.maxInstances;
         detalhe::liberarConstantBuffers(detalhe::gCbDoQuadro, detalhe::gDesc.frameCount);
         detalhe::liberarConstantBuffers(detalhe::gBufDeJuntas, detalhe::gDesc.frameCount);
-        detalhe::liberarConstantBuffers(detalhe::gCbDoObjeto, trechos);
+        detalhe::liberarConstantBuffers(detalhe::gCbDoObjeto, detalhe::gDesc.frameCount);
         detalhe::liberarConstantBuffers(detalhe::gCbDoMaterial, detalhe::gDesc.maxMaterials + 1u);
 
         for (DescriptorSet** conjunto: { &detalhe::gConjuntoDoQuadro, &detalhe::gConjuntoDeMaterial,
@@ -1443,13 +1473,15 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
     }
 
     const uint32_t trecho = detalhe::gFrameIndex * detalhe::gDesc.maxInstances + detalhe::gUsadas;
+    uint8_t* const destinoDoObjeto = (uint8_t*)detalhe::gCbDoObjeto[detalhe::gFrameIndex]->pCpuMappedAddress +
+                                     (std::size_t)detalhe::gUsadas * detalhe::gPassoDoObjeto;
     ++detalhe::gUsadas;
 
     // ---- o objeto ----
     UniformeDoObjeto objeto = {};
     objeto.modelo = model;
     objeto.juntas = uint4(primeiraJunta, 0u, 0u, 0u);
-    detalhe::escreverCb(detalhe::gCbDoObjeto[trecho], objeto);
+    memcpy(destinoDoObjeto, &objeto, sizeof(objeto));
 
     // ---- o material ----
     //

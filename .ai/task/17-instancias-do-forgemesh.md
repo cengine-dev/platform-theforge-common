@@ -1,10 +1,25 @@
 # 17 - Como o forgemesh entrega a matriz por objeto
 
-- **Status:** **adiada, com gatilho escrito** (ver abaixo)
+- **Status:** done (0.31.0), vista e medida na cena 9 do `diorama` em 2026-12-28
 - **Categoria:** Plataforma / 3D — divida da task 11
 - **Registrada em:** 2026-09-06, na revisao do degrau 05 do `diorama`
 
-## O que existe hoje
+## O que foi feito (0.31.0)
+
+Etapa 4 do roteiro dos projéteis. **Um buffer por quadro**, com um trecho de 256
+bytes por objeto e um descritor para cada trecho. A API e os shaders não mudaram.
+
+**O motivo não foi velocidade, foi memória.** O D3D12 dá no mínimo 64 KB a cada
+buffer: mil objetos por quadro eram 128 MB para guardar 160 KB. Agora são 512 KB, e
+por isso o `maxInstances` padrão subiu de 64 para 1024.
+
+**Desenhar em lote (instancing) ficou de fora, por medida:** na cena 9 do `diorama`,
+1000 objetos custam 0,24 ms de processador por quadro, e 4000 custam 0,76 ms, com a
+sombra, numa placa integrada. Volta à mesa se um jogo passar de alguns milhares.
+
+O texto abaixo é o de quando a task foi adiada.
+
+## O que existia
 
 Um constant buffer por **(quadro em voo x instancia)**. Com o default
 (`frameCount = 2`, `maxInstances = 64`) sao **128 objetos `Buffer`**, e o
