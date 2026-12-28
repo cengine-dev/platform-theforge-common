@@ -1,0 +1,28 @@
+#ifndef FORGEMESH_LUZES_H
+#define FORGEMESH_LUZES_H
+
+// A soma das luzes PONTUAIS que chegam a este ponto (task 27), na mesma unidade da
+// direcional: irradiancia, ainda sem o albedo e sem o `1/pi`.
+//
+// Elas nao fazem sombra: atravessam parede.
+float3 luzesPontuais(float3 mundo, float3 normal)
+{
+    float3 soma = float3(0.0f, 0.0f, 0.0f);
+    int    quantas = int(gQuadro.quantasLuzes.x);
+    for (int i = 0; i < quantas; ++i)
+    {
+        float3 ate = gQuadro.luzPosicao[i].xyz - mundo;
+        float  alcance = gQuadro.luzPosicao[i].w;
+        float  d2 = dot(ate, ate);
+        // Cai com o quadrado da distancia, como a de verdade; o `1 +` a impede de
+        // estourar encostada na superficie. A janela a leva a ZERO no alcance:
+        // sem ela haveria um circulo de borda dura no chao.
+        float  k = d2 / (alcance * alcance);
+        float  janela = saturate(1.0f - k * k);
+        float  nDotL = max(dot(normal, ate) / sqrt(max(d2, 0.000001f)), 0.0f);
+        soma += gQuadro.luzPontualCor[i].rgb * (nDotL * janela * janela / (1.0f + d2));
+    }
+    return soma;
+}
+
+#endif

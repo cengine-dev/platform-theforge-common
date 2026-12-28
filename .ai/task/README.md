@@ -33,6 +33,7 @@ The Forge usado pelos jogos de estudo.
 | 24 | [Sombra da luz direcional](24-sombra-da-luz-direcional.md) | **done** (0.27.0) | Plataforma / 3D |
 | 25 | [Transparencia](25-transparencia.md) | **done** (0.27.0) | Plataforma / 3D |
 | 26 | [Particulas](26-particulas.md) | **done** (0.27.0) | Plataforma / 3D |
+| 27 | [Luz pontual](27-luz-pontual.md) | **done** (0.29.0) | Plataforma / 3D |
 
 ## As tres tasks de DIVIDA (15-17), registradas em 2026-09-06
 

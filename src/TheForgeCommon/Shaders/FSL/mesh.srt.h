@@ -35,6 +35,10 @@
 
 #pragma once
 
+// Quantas luzes pontuais um quadro ilumina (task 27). O C++ confere com o
+// `kMaxLuzesPontuais` do `ForgeMeshDesc.h`.
+#define FORGEMESH_MAX_LUZES 8
+
 // -----------------------------------------------------------------------------
 // PerFrame -- o que vale para o quadro inteiro
 // -----------------------------------------------------------------------------
@@ -77,6 +81,13 @@ STRUCT(UniformeDoQuadro)
     // `x` = o lado do mapa de sombra em pontos; **zero desliga a sombra**.
     // `y` = o tamanho de um ponto do mapa, no mundo.
     DATA(float4, sombra, None);
+
+    // As luzes PONTUAIS (task 27). `x` = quantas valem.
+    DATA(float4, quantasLuzes, None);
+    // `xyz` a posicao no mundo, `w` o alcance.
+    DATA(float4, luzPosicao[FORGEMESH_MAX_LUZES], None);
+    // `rgb` a cor JA multiplicada pela intensidade. `a` nao e usado.
+    DATA(float4, luzPontualCor[FORGEMESH_MAX_LUZES], None);
 };
 
 // -----------------------------------------------------------------------------

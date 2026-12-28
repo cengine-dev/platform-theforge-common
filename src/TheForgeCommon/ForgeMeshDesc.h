@@ -104,6 +104,26 @@ struct Ambient
     float intensity = 1.0f;
 };
 
+/// Uma luz PONTUAL: uma bola de fogo, uma tocha (task 27). **EXPERIMENTAL.**
+///
+/// Ilumina para todo lado e **nao faz sombra**: atravessa parede. Vale so para o
+/// quadro em que foi pedida.
+struct PointLight
+{
+    float position[3] = { 0.0f, 0.0f, 0.0f };
+    float color[3] = { 1.0f, 1.0f, 1.0f };
+    /// Na unidade da `DirectionalLight`, medida encostada na luz. A 1 m sobra
+    /// metade; a 3 m, um decimo.
+    float intensity = 10.0f;
+    /// Onde ela chega a zero. **Pequeno e melhor:** e por ele que se decide quais
+    /// luzes ficam quando passam de `kMaxLuzesPontuais`.
+    float range = 6.0f;
+};
+
+/// Quantas luzes pontuais iluminam um quadro. Passando disto ficam as que mais
+/// aparecem, e `Stats::luzesDeFora` conta o resto.
+inline constexpr uint32_t kMaxLuzesPontuais = 8;
+
 /// Identificador de um material carregado. `kSemMaterial` usa os mapas padrao
 /// (cor branca, normal plana) -- que NAO e um caso de erro, e sim o material
 /// mais simples que existe.
@@ -169,6 +189,8 @@ struct Stats
     uint32_t dropped = 0; // objetos e billboards perdidos por lote cheio
     uint32_t sombras = 0; // objetos desenhados no mapa de sombra
     uint32_t billboards = 0;
+    uint32_t luzes = 0;       // pontuais que iluminaram o quadro
+    uint32_t luzesDeFora = 0; // apareceriam, e nao couberam
     uint32_t instanceCapacity = 0;
     uint32_t juntas = 0; // matrizes de junta gastas pelos corpos animados
 

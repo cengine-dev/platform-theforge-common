@@ -78,6 +78,7 @@
 #include "ForgeFrame.h"
 #include "ForgeMatriz.h"
 #include "ForgeMeshDesc.h"
+#include "LuzesPontuais.h"
 #include "SombraDirecional.h"
 #include "TabelaDeRecursos.h"
 
@@ -316,6 +317,9 @@ inline bool gForaDaCenaLogado = false;
 inline DirectionalLight  gLuz = {};
 inline Ambient           gAmbiente = {};
 inline ModoDeConferencia gModo = {};
+
+static_assert(kMaxLuzesPontuais == FORGEMESH_MAX_LUZES, "o teto de luzes do shader e o do C++ divergiram");
+inline std::vector<PointLight> gLuzesPontuais; // as do quadro
 
 inline Stats gCurrent = {};
 inline Stats gLastFrame = {};
@@ -908,6 +912,26 @@ inline void escreverQuadro(const bool comSombra, const mat4& daLuz)
         quadro.sombra = float4((float)gDesc.shadowMapSize, texelDaSombra(gAreaDeSombra, gDesc.shadowMapSize), 0.0f, 0.0f);
     }
 
+    float linhas[4][4] = {};
+    for (int i = 0; i < 4; ++i)
+    {
+        const vec4 linha = gViewProj.getRow(i);
+        linhas[i][0] = linha.getX();
+        linhas[i][1] = linha.getY();
+        linhas[i][2] = linha.getZ();
+        linhas[i][3] = linha.getW();
+    }
+    gCurrent.luzesDeFora = escolherLuzes(gLuzesPontuais, linhas, kMaxLuzesPontuais);
+    gCurrent.luzes = (uint32_t)gLuzesPontuais.size();
+    quadro.quantasLuzes = float4((float)gLuzesPontuais.size(), 0.0f, 0.0f, 0.0f);
+    for (std::size_t i = 0; i < gLuzesPontuais.size(); ++i)
+    {
+        const PointLight& l = gLuzesPontuais[i];
+        quadro.luzPosicao[i] = float4(l.position[0], l.position[1], l.position[2], l.range);
+        quadro.luzPontualCor[i] =
+            float4(l.color[0] * l.intensity, l.color[1] * l.intensity, l.color[2] * l.intensity, 0.0f);
+    }
+
     escreverCb(gCbDoQuadro[gFrameIndex], quadro);
 }
 
@@ -1022,6 +1046,7 @@ inline void begin(Cmd* cmd, const uint32_t frameIndex)
     detalhe::gJuntasUsadas = 0;
     detalhe::gOpacosDoQuadro.clear();
     detalhe::gTransparentesDoQuadro.clear();
+    detalhe::gLuzesPontuais.clear();
     forgebillboard::detalhe::gFila.clear();
     detalhe::gFilaExecutada = false;
     forgeframe::detalhe::gBeforeOverlay = detalhe::executarFila;
@@ -1278,6 +1303,18 @@ inline void setAmbient(const Ambient& ambiente)
     if (detalhe::gEnabled)
     {
         detalhe::gAmbiente = ambiente;
+    }
+}
+
+/// Acende uma luz pontual NESTE quadro (task 27). **EXPERIMENTAL** (cengine, ADR
+/// 0004). Como o `draw`: chamar todo quadro, antes do primeiro texto.
+///
+/// Pode pedir quantas quiser: ficam as `kMaxLuzesPontuais` que mais aparecem.
+inline void addPointLight(const PointLight& luz)
+{
+    if (detalhe::gEnabled && detalhe::gCmd != NULL && !detalhe::gFilaExecutada)
+    {
+        detalhe::gLuzesPontuais.push_back(luz);
     }
 }
 
