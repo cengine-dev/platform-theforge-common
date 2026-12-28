@@ -17,3 +17,21 @@
     return mat4(vec4(m[0], m[1], m[2], m[3]), vec4(m[4], m[5], m[6], m[7]), vec4(m[8], m[9], m[10], m[11]),
                 vec4(m[12], m[13], m[14], m[15]));
 }
+
+/// A volta: a junta de um esqueleto vira pai no `attach` da engine (task 28).
+/// **EXPERIMENTAL** (cengine, ADR 0004).
+///
+///     Mat4 mao;
+///     paraColunaMaior(deColunaMaior(corpo.m) * forgeanim::jointMatrices(ator)[junta], mao.m);
+///     const Mat4 bola = attach(mao, naPalma);
+inline void paraColunaMaior(const mat4& de, float (&m)[16])
+{
+    const vec4 colunas[4] = { de.getCol0(), de.getCol1(), de.getCol2(), de.getCol3() };
+    for (int c = 0; c < 4; ++c)
+    {
+        m[c * 4 + 0] = colunas[c].getX();
+        m[c * 4 + 1] = colunas[c].getY();
+        m[c * 4 + 2] = colunas[c].getZ();
+        m[c * 4 + 3] = colunas[c].getW();
+    }
+}

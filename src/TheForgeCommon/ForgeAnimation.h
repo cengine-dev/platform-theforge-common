@@ -136,6 +136,22 @@ inline void soltar(Ator& a)
     return detalhe::gRigCount++;
 }
 
+/// O indice da junta com este nome (o do osso no Blender), para ler em
+/// `jointMatrices`: e como se acha a mao (task 28). **EXPERIMENTAL** (cengine, ADR
+/// 0004). Percorre os nomes: chamar uma vez, ao carregar.
+///
+/// `kInvalido` quando nao ha, com log. **Conferir antes de usar como indice.**
+[[nodiscard]] inline uint32_t findJoint(const RigHandle rig, const char* nome)
+{
+    const int32_t junta = rig < detalhe::gRigCount ? detalhe::gRigs[rig].FindJoint(nome) : -1;
+    if (junta < 0)
+    {
+        LOGF(eERROR, "[forgeanim] o esqueleto nao tem a junta '%s'", nome);
+        return kInvalido;
+    }
+    return (uint32_t)junta;
+}
+
 /// Carrega um clipe, relativo ao `RD_ANIMATIONS`.
 [[nodiscard]] inline ClipHandle loadClip(const char* arquivo)
 {
