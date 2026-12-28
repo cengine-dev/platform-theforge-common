@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.32.0)
+## Conteudo (0.33.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,19 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.33.0
+
+**Quebra quem desenha em 3D.** Quem so desenha em 2D nao muda nada (task 31).
+
+- **A ponte 3D e opcional:** `<TheForgeCommon3D>true</TheForgeCommon3D>` no
+  `.vcxproj`, antes do Import do `.props`. Quem liga precisa da `cengine::math3d`.
+  Sem a propriedade, incluir o `ForgeMesh.h` da um erro que diz o nome dela.
+- **Posicao e direcao sao `cengine::math3d::Vec3`**, e nao mais `float[3]`:
+  `DirectionalLight::direction`, `PointLight::position`, `Billboard::position`,
+  `AreaDeSombra::center`, e o ponto do `explodir` e do `soltar`. Cor continua
+  `float[3]`.
+- As luzes e o `Billboard` moram no `ForgeMeshCena.h`, que o `ForgeMesh.h` ja inclui.
 
 ### Novo na 0.32.0
 

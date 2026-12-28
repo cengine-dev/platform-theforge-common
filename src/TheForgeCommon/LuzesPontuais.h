@@ -10,7 +10,7 @@
 // "as ultimas pedidas", que faria a bola de fogo apagar porque uma tocha entrou na
 // lista antes: sai a que menos aparece.
 
-#include "ForgeMeshDesc.h"
+#include "ForgeMeshCena.h"
 
 #include <algorithm>
 #include <cmath>
@@ -32,7 +32,7 @@ namespace forgemesh {
         return 0.0f;
     }
     const auto valor = [&luz](const float (&p)[4]) {
-        return p[0] * luz.position[0] + p[1] * luz.position[1] + p[2] * luz.position[2] + p[3];
+        return p[0] * luz.position.x + p[1] * luz.position.y + p[2] * luz.position.z + p[3];
     };
 
     // Os seis planos da camera. Fora de um deles por mais que o alcance, nada do

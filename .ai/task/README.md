@@ -37,6 +37,7 @@ The Forge usado pelos jogos de estudo.
 | 28 | [Rastro, e achar a mao](28-rastro-e-mao.md) | **done** (0.30.0) | Plataforma / 3D |
 | 29 | [O casco com testes proprios](29-testes-proprios.md) | **done** (0.31.2) | Plataforma / Infra |
 | 30 | [Um lote so para as pontes 2D](30-um-lote-so.md) | **done** (0.32.0) | Plataforma |
+| 31 | [O `Vec3` no casco](31-vec3-no-casco.md) | **done** (0.33.0) | Plataforma |
 
 ## As tres tasks de DIVIDA (15-17), registradas em 2026-09-06
 

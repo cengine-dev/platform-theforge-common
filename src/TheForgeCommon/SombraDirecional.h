@@ -9,6 +9,8 @@
 // posicao, entao quem diz ONDE ha sombra e a cena: uma esfera em volta do que
 // importa. Fora dela tudo fica iluminado.
 
+#include <cengine/math3d/Math.hpp>
+
 #include <cmath>
 #include <cstdint>
 
@@ -20,8 +22,8 @@ namespace forgemesh {
 /// vezes maior deixa a borda duas vezes mais grossa.
 struct AreaDeSombra
 {
-    float center[3] = { 0.0f, 0.0f, 0.0f };
-    float radius = 0.0f;
+    cengine::math3d::Vec3 center = {};
+    float                 radius = 0.0f;
 };
 
 /// O tamanho, no mundo, de um ponto do mapa de sombra.
@@ -38,41 +40,37 @@ struct AreaDeSombra
 ///
 /// **O centro anda em passos de um ponto do mapa.** Se a area seguir um
 /// personagem, sem isso a borda de toda sombra parada cintilaria a cada passo.
-[[nodiscard]] inline bool matrizDaSombra(const float (&viaja)[3], const AreaDeSombra& area, const uint32_t ladoDoMapa,
-                                         float (&m)[16])
+[[nodiscard]] inline bool matrizDaSombra(const cengine::math3d::Vec3& viaja, const AreaDeSombra& area,
+                                         const uint32_t ladoDoMapa, float (&m)[16])
 {
-    const float comprimento = std::sqrt(viaja[0] * viaja[0] + viaja[1] * viaja[1] + viaja[2] * viaja[2]);
-    if (!(comprimento > 1e-6f) || !(area.radius > 0.0f) || ladoDoMapa == 0)
+    using namespace cengine::math3d;
+    if (!(length(viaja) > 1e-6f) || !(area.radius > 0.0f) || ladoDoMapa == 0)
     {
         return false;
     }
-    const float f[3] = { viaja[0] / comprimento, viaja[1] / comprimento, viaja[2] / comprimento };
 
     // Direita e cima da luz. A prumo, o +Y e a propria direcao e nao serve de
     // referencia; ai vale o -Z.
-    const bool  aPrumo = std::fabs(f[1]) > 0.99f;
-    const float ref[3] = { 0.0f, aPrumo ? 0.0f : 1.0f, aPrumo ? -1.0f : 0.0f };
-    float       r[3] = { f[1] * ref[2] - f[2] * ref[1], f[2] * ref[0] - f[0] * ref[2], f[0] * ref[1] - f[1] * ref[0] };
-    const float rl = std::sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
-    r[0] /= rl;
-    r[1] /= rl;
-    r[2] /= rl;
-    const float u[3] = { r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0] };
+    const Vec3 f = normalized(viaja);
+    const Vec3 ref = std::fabs(f.y) > 0.99f ? Vec3{ 0.0f, 0.0f, -1.0f } : Vec3{ 0.0f, 1.0f, 0.0f };
+    const Vec3 r = normalized(cross(f, ref));
+    const Vec3 u = cross(r, f);
 
-    const float* c = area.center;
-    const float  texel = texelDaSombra(area, ladoDoMapa);
-    const float  cx = std::floor((r[0] * c[0] + r[1] * c[1] + r[2] * c[2]) / texel + 0.5f) * texel;
-    const float  cy = std::floor((u[0] * c[0] + u[1] * c[1] + u[2] * c[2]) / texel + 0.5f) * texel;
-    const float  cz = f[0] * c[0] + f[1] * c[1] + f[2] * c[2];
+    const float texel = texelDaSombra(area, ladoDoMapa);
+    const float cx = std::floor(dot(r, area.center) / texel + 0.5f) * texel;
+    const float cy = std::floor(dot(u, area.center) / texel + 0.5f) * texel;
+    const float cz = dot(f, area.center);
 
     const float s = 1.0f / area.radius;
-    for (int i = 0; i < 3; ++i)
-    {
-        m[i * 4 + 0] = r[i] * s;
-        m[i * 4 + 1] = u[i] * s;
-        m[i * 4 + 2] = f[i] * s * 0.5f;
-        m[i * 4 + 3] = 0.0f;
-    }
+    const auto  coluna = [&](const int c, const float x, const float y, const float z) {
+        m[c * 4 + 0] = x * s;
+        m[c * 4 + 1] = y * s;
+        m[c * 4 + 2] = z * s * 0.5f;
+        m[c * 4 + 3] = 0.0f;
+    };
+    coluna(0, r.x, u.x, f.x);
+    coluna(1, r.y, u.y, f.y);
+    coluna(2, r.z, u.z, f.z);
     m[12] = -cx * s;
     m[13] = -cy * s;
     m[14] = -cz * s * 0.5f + 0.5f;

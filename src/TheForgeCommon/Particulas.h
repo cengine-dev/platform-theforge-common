@@ -15,7 +15,7 @@
 //
 //     faiscas.soltar(tiro.fio, kFogo, tiro.posicao, dt);
 
-#include "ForgeMeshDesc.h"
+#include "ForgeMeshCena.h"
 
 #include <cmath>
 #include <cstddef>
@@ -46,9 +46,9 @@ struct Rastro
 /// a `{}` quando ele salta de lugar, ou um risco ligaria os dois pontos.
 struct FioDeRastro
 {
-    float antes[3] = {};
-    float sobra = 0.0f; ///< a fracao de particula que ainda nao nasceu
-    bool  comecou = false;
+    cengine::math3d::Vec3 antes = {};
+    float                 sobra = 0.0f; ///< a fracao de particula que ainda nao nasceu
+    bool                  comecou = false;
 };
 
 class Particulas
@@ -61,7 +61,7 @@ public:
         m_dados.reserve(teto);
     }
 
-    void explodir(const Explosao& e, const float (&onde)[3])
+    void explodir(const Explosao& e, const cengine::math3d::Vec3& onde)
     {
         for (uint32_t i = 0; i < e.quantas; ++i)
         {
@@ -73,11 +73,11 @@ public:
     ///
     /// Cada uma ja nasce com a idade que teria: um tiro rapido deixa um risco
     /// continuo, e nao um punhado por quadro, em qualquer taxa de quadros.
-    void soltar(FioDeRastro& fio, const Rastro& r, const float (&onde)[3], const float dt)
+    void soltar(FioDeRastro& fio, const Rastro& r, const cengine::math3d::Vec3& onde, const float dt)
     {
         if (!fio.comecou)
         {
-            fio = { .antes = { onde[0], onde[1], onde[2] }, .comecou = true };
+            fio = { .antes = onde, .comecou = true };
         }
         const float novas = r.porSegundo * dt;
         if (novas > 0.0f)
@@ -87,19 +87,11 @@ public:
             for (uint32_t i = 1; i <= quantas; ++i)
             {
                 const float t = ((float)i - fio.sobra) / novas; // em que altura do passo
-                float       p[3];
-                for (int k = 0; k < 3; ++k)
-                {
-                    p[k] = fio.antes[k] + (onde[k] - fio.antes[k]) * t;
-                }
-                nascer(r.particula, p, (1.0f - t) * dt);
+                nascer(r.particula, fio.antes + (onde - fio.antes) * t, (1.0f - t) * dt);
             }
             fio.sobra = total - (float)quantas;
         }
-        for (int k = 0; k < 3; ++k)
-        {
-            fio.antes[k] = onde[k];
-        }
+        fio.antes = onde;
     }
 
     void avancar(const float dt)
@@ -129,14 +121,14 @@ public:
 private:
     struct Dado
     {
-        float velocidade[3] = {};
-        float vida = 0.0f;
-        float resta = 0.0f;
-        float tamanho = 0.0f;
-        float gravidade = 0.0f;
+        cengine::math3d::Vec3 velocidade = {};
+        float                 vida = 0.0f;
+        float                 resta = 0.0f;
+        float                 tamanho = 0.0f;
+        float                 gravidade = 0.0f;
     };
 
-    void nascer(const Explosao& e, const float (&onde)[3], const float idade)
+    void nascer(const Explosao& e, const cengine::math3d::Vec3& onde, const float idade)
     {
         if (m_vivas.size() < m_teto && e.vida > 0.0f)
         {
@@ -147,17 +139,15 @@ private:
             const float rapidez = e.velocidade * (0.35f + 0.65f * sortear());
 
             Dado d = {};
-            d.velocidade[0] = raio * std::cos(giro) * rapidez;
-            d.velocidade[1] = y * rapidez;
-            d.velocidade[2] = raio * std::sin(giro) * rapidez;
+            d.velocidade = cengine::math3d::Vec3{ raio * std::cos(giro), y, raio * std::sin(giro) } * rapidez;
             d.vida = d.resta = e.vida * (0.5f + 0.5f * sortear());
             d.tamanho = e.tamanho;
             d.gravidade = e.gravidade;
 
             forgemesh::Billboard b = {};
+            b.position = onde;
             for (int k = 0; k < 3; ++k)
             {
-                b.position[k] = onde[k];
                 b.color[k] = e.cor[k];
             }
             b.radius = e.tamanho;
@@ -178,11 +168,8 @@ private:
         {
             return false;
         }
-        d.velocidade[1] -= d.gravidade * dt;
-        for (int k = 0; k < 3; ++k)
-        {
-            b.position[k] += d.velocidade[k] * dt;
-        }
+        d.velocidade.y -= d.gravidade * dt;
+        b.position = b.position + d.velocidade * dt;
         const float jovem = d.resta / d.vida; // 1 ao nascer, 0 ao morrer
         b.radius = d.tamanho * jovem;
         b.color[3] = jovem;

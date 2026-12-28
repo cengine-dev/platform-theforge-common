@@ -64,6 +64,10 @@
 // link de todo mundo. Estado em variavel `inline` (C++17): uma instancia por
 // programa, zero unidade de traducao nova.
 
+#if !defined(THEFORGE_COMMON_3D)
+#error "O ForgeMesh.h precisa de <TheForgeCommon3D>true</TheForgeCommon3D> no .vcxproj, antes do Import do TheForgeCommon.props"
+#endif
+
 #include <algorithm>
 #include <cstdint>
 #include <vector>
@@ -77,6 +81,7 @@
 #include "ForgeBillboard.h"
 #include "ForgeFrame.h"
 #include "ForgeMatriz.h"
+#include "ForgeMeshCena.h"
 #include "ForgeMeshDesc.h"
 #include "LuzesPontuais.h"
 #include "SombraDirecional.h"
@@ -259,7 +264,7 @@ struct Pedido
     uint32_t objeto = 0;   // o indice no conjunto PerDraw
     uint32_t material = 0; // o indice no conjunto PerBatch
     Variante variante = kSimples;
-    float    origem[3] = {};
+    cengine::math3d::Vec3 origem = {};
 };
 inline std::vector<Pedido> gOpacosDoQuadro;
 inline std::vector<Pedido> gTransparentesDoQuadro;
@@ -922,7 +927,7 @@ inline void escreverQuadro(const bool comSombra, const mat4& daLuz)
     // C++, para o `float4` POD do ModifiedSonyMath -- so `float4x4` e
     // remapeado (para `mat4`, `fsl_srt.h:34`). Os dois existem e nao se
     // convertem.
-    const vec3  viaja = vec3(gLuz.direction[0], gLuz.direction[1], gLuz.direction[2]);
+    const vec3  viaja = vec3(gLuz.direction.x, gLuz.direction.y, gLuz.direction.z);
     const float comprimento = length(viaja);
     const vec3  vem = (comprimento > 1e-6f) ? (-viaja / comprimento) : vec3(0.0f, 1.0f, 0.0f);
 
@@ -957,7 +962,7 @@ inline void escreverQuadro(const bool comSombra, const mat4& daLuz)
     for (std::size_t i = 0; i < gLuzesPontuais.size(); ++i)
     {
         const PointLight& l = gLuzesPontuais[i];
-        quadro.luzPosicao[i] = float4(l.position[0], l.position[1], l.position[2], l.range);
+        quadro.luzPosicao[i] = float4(l.position.x, l.position.y, l.position.z, l.range);
         quadro.luzPontualCor[i] =
             float4(l.color[0] * l.intensity, l.color[1] * l.intensity, l.color[2] * l.intensity, 0.0f);
     }
@@ -1043,9 +1048,8 @@ inline void executarFila()
     }
 
     const vec4  linha = gViewProj.getRow(2);
-    const float fundo[3] = { linha.getX(), linha.getY(), linha.getZ() };
-    const auto  distancia = [&fundo](const Pedido& p)
-    { return fundo[0] * p.origem[0] + fundo[1] * p.origem[1] + fundo[2] * p.origem[2]; };
+    const cengine::math3d::Vec3 fundo = { linha.getX(), linha.getY(), linha.getZ() };
+    const auto  distancia = [&fundo](const Pedido& p) { return dot(fundo, p.origem); };
     std::stable_sort(gTransparentesDoQuadro.begin(), gTransparentesDoQuadro.end(),
                      [&distancia](const Pedido& a, const Pedido& b)
                      { return distancia(a) > distancia(b); });
@@ -1495,9 +1499,7 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
     pedido.material = slotDoMaterial;
     pedido.variante = variante;
     const vec3 origem = model.getTranslation();
-    pedido.origem[0] = origem.getX();
-    pedido.origem[1] = origem.getY();
-    pedido.origem[2] = origem.getZ();
+    pedido.origem = { origem.getX(), origem.getY(), origem.getZ() };
     const bool transparente = temMaterial && detalhe::gMaterialTransparente[TabelaDeRecursos::vagaDe(material)];
     (transparente ? detalhe::gTransparentesDoQuadro : detalhe::gOpacosDoQuadro).push_back(pedido);
 

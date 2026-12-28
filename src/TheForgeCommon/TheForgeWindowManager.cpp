@@ -15,9 +15,29 @@
 // as cenas consomem
 #include "ForgeFrame.h"
 #include "ForgeSkeletonDesc.h"
-#include "ForgeMesh.h"
 #include "ForgeSpriteUi.h"
 #include "ForgeUi.h"
+
+// A ponte 3D so existe para quem ligou `TheForgeCommon3D` (0.33.0): ela usa a
+// `cengine::math3d`, que os projetos 2D nao tem no caminho.
+#if defined(THEFORGE_COMMON_3D)
+#include "ForgeMesh.h"
+#else
+namespace forgemesh {
+static void init(Renderer*, const MeshBatcherDesc& desc)
+{
+    if (desc.enabled)
+    {
+        LOGF(eERROR, "[forgemesh] mesh.enabled sem <TheForgeCommon3D>true</...> no .vcxproj");
+    }
+}
+static void load(const ReloadDesc*, TinyImageFormat, SampleCount, uint32_t, TinyImageFormat) {}
+static void begin(Cmd*, uint32_t) {}
+static void end() {}
+static void unload(const ReloadDesc*) {}
+static void exit() {}
+} // namespace forgemesh
+#endif
 
 // O esqueleto e a animacao so existem para quem ligou `TheForgeCommonSkeleton`:
 // os dois arrastam as libs do ozz, e na 0.24.0 um consumidor 2D deixava de

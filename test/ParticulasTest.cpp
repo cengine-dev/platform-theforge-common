@@ -5,7 +5,7 @@
 #include <algorithm>
 
 namespace {
-constexpr float kOrigem[3] = { 1.0f, 2.0f, 3.0f };
+constexpr cengine::math3d::Vec3 kOrigem = { 1.0f, 2.0f, 3.0f };
 }
 
 TEST(ParticulasTest, NascemTodasNoMesmoPontoEVaoParaTodoLado)
@@ -15,16 +15,16 @@ TEST(ParticulasTest, NascemTodasNoMesmoPontoEVaoParaTodoLado)
     ASSERT_EQ(p.vivas().size(), 50u);
     for (const auto& b : p.vivas())
     {
-        EXPECT_EQ(b.position[0], 1.0f);
-        EXPECT_EQ(b.position[1], 2.0f);
+        EXPECT_EQ(b.position.x, 1.0f);
+        EXPECT_EQ(b.position.y, 2.0f);
     }
     p.avancar(0.05f);
     int direita = 0;
     int cima = 0;
     for (const auto& b : p.vivas())
     {
-        direita += b.position[0] > 1.0f;
-        cima += b.position[1] > 2.0f;
+        direita += b.position.x > 1.0f;
+        cima += b.position.y > 2.0f;
     }
     EXPECT_GT(direita, 10);
     EXPECT_LT(direita, 40);
@@ -51,11 +51,11 @@ TEST(ParticulasTest, OTetoValeEAsQueVoamNaoSomem)
 {
     Particulas p{ 10 };
     p.explodir({ .quantas = 8 }, kOrigem);
-    const float segunda[3] = { 50.0f, 0.0f, 0.0f };
+    const cengine::math3d::Vec3 segunda = { 50.0f, 0.0f, 0.0f };
     p.explodir({ .quantas = 8 }, segunda);
     ASSERT_EQ(p.vivas().size(), 10u);
-    EXPECT_EQ(p.vivas()[7].position[0], 1.0f);
-    EXPECT_EQ(p.vivas()[9].position[0], 50.0f);
+    EXPECT_EQ(p.vivas()[7].position.x, 1.0f);
+    EXPECT_EQ(p.vivas()[9].position.x, 50.0f);
 }
 
 // A remocao troca a morta pela ultima: a ultima nao pode perder nem ganhar um passo.
@@ -71,7 +71,7 @@ TEST(ParticulasTest, RemoverUmaNaoAtrasaAsOutras)
     ASSERT_LT(p.vivas().size(), 40u);
     for (const auto& b : p.vivas())
     {
-        EXPECT_FLOAT_EQ(b.position[1], p.vivas()[0].position[1]); // todas cairam o mesmo
+        EXPECT_FLOAT_EQ(b.position.y, p.vivas()[0].position.y); // todas cairam o mesmo
     }
 }
 
@@ -93,7 +93,7 @@ TEST(ParticulasTest, ORastroNaoDependeDaTaxaDeQuadros)
         for (int i = 1; i <= quadros; ++i)
         {
             p.avancar(dt);
-            p.soltar(fio, r, { kOrigem[0] + 20.0f * dt * (float)i, kOrigem[1], kOrigem[2] }, dt);
+            p.soltar(fio, r, { kOrigem.x + 20.0f * dt * (float)i, kOrigem.y, kOrigem.z }, dt);
         }
         return p.vivas();
     };
@@ -103,7 +103,7 @@ TEST(ParticulasTest, ORastroNaoDependeDaTaxaDeQuadros)
     ASSERT_NEAR((double)muitos.size(), (double)poucos.size(), 1.0);
     for (std::size_t i = 0; i < std::min(poucos.size(), muitos.size()); ++i)
     {
-        EXPECT_NEAR(poucos[i].position[0], muitos[i].position[0], 2e-3f);
+        EXPECT_NEAR(poucos[i].position.x, muitos[i].position.x, 2e-3f);
         EXPECT_NEAR(poucos[i].radius, muitos[i].radius, 1e-3f);
     }
 }
@@ -120,7 +120,7 @@ TEST(ParticulasTest, ORastroDeUmTiroRapidoNaoTemBuraco)
     ASSERT_GE(p.vivas().size(), 49u);
     for (std::size_t i = 1; i < p.vivas().size(); ++i)
     {
-        EXPECT_NEAR(p.vivas()[i].position[0] - p.vivas()[i - 1].position[0], 1.0f, 1e-2f);
+        EXPECT_NEAR(p.vivas()[i].position.x - p.vivas()[i - 1].position.x, 1.0f, 1e-2f);
     }
 }
 
@@ -132,7 +132,7 @@ TEST(ParticulasTest, ORastroComecaOndeOObjetoEstaENaoNaOrigem)
     ASSERT_GE(p.vivas().size(), 9u);
     for (const auto& b : p.vivas())
     {
-        EXPECT_EQ(b.position[0], kOrigem[0]);
+        EXPECT_EQ(b.position.x, kOrigem.x);
     }
 }
 

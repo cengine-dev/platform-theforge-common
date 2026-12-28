@@ -16,12 +16,14 @@
 //
 // Quem chama `loadMesh`/`draw` inclui o `ForgeMesh.h` e aceita o `defaults.h`
 // junto -- escolha de quem desenha 3D, e nao imposicao a quem desenha 2D.
+//
+// **Nada daqui pode usar o `Vec3` da engine** (task 31): os projetos antigos incluem
+// este arquivo e nao tem a `math3d` no caminho. O que tem posicao ou direcao mora no
+// `ForgeMeshCena.h`.
 
 #include <cstdint>
 
 namespace forgemesh {
-
-
 
 /// Identificador de uma malha carregada. `kSemMalha` e o "nao carregou".
 using Handle = uint32_t;
@@ -75,22 +77,6 @@ struct MeshBatcherDesc
     uint32_t frameCount = 2;
 };
 
-/// A luz DIRECIONAL da cena (task 13) -- o Sun do Blender.
-///
-/// **`direction` e para onde a luz VIAJA**, que e a convencao do Blender (o Sun
-/// emite ao longo do `-Z` local dele) e a que os `.txt` de captura do `diorama`
-/// gravam. O `forgemesh` nega e normaliza internamente, uma vez por quadro;
-/// quem chama nao precisa saber que o shader quer o sentido oposto.
-///
-/// Trocar o sentido nao da erro: **ilumina exatamente as faces erradas**, e a
-/// imagem continua parecendo uma imagem iluminada.
-struct DirectionalLight
-{
-    float direction[3] = { 0.0f, -1.0f, 0.0f }; // de cima para baixo
-    float color[3] = { 1.0f, 1.0f, 1.0f };
-    float intensity = 1.0f;
-};
-
 /// A luz AMBIENTE -- o World do Blender.
 ///
 /// E o que impede o lado escuro de ser preto puro. Uma direcional sozinha deixa
@@ -101,26 +87,6 @@ struct Ambient
     float color[3] = { 0.1f, 0.1f, 0.12f };
     float intensity = 1.0f;
 };
-
-/// Uma luz PONTUAL: uma bola de fogo, uma tocha (task 27).
-///
-/// Ilumina para todo lado e **nao faz sombra**: atravessa parede. Vale so para o
-/// quadro em que foi pedida.
-struct PointLight
-{
-    float position[3] = { 0.0f, 0.0f, 0.0f };
-    float color[3] = { 1.0f, 1.0f, 1.0f };
-    /// Na unidade da `DirectionalLight`, medida encostada na luz. A 1 m sobra
-    /// metade; a 3 m, um decimo.
-    float intensity = 10.0f;
-    /// Onde ela chega a zero. **Pequeno e melhor:** e por ele que se decide quais
-    /// luzes ficam quando passam de `kMaxLuzesPontuais`.
-    float range = 6.0f;
-};
-
-/// Quantas luzes pontuais iluminam um quadro. Passando disto ficam as que mais
-/// aparecem, e `Stats::luzesDeFora` conta o resto.
-inline constexpr uint32_t kMaxLuzesPontuais = 8;
 
 /// Identificador de um material carregado. `kSemMaterial` usa os mapas padrao
 /// (cor branca, normal plana) -- que NAO e um caso de erro, e sim o material
@@ -167,17 +133,6 @@ struct MaterialDesc
 struct ModoDeConferencia
 {
     bool usarMaterial = true;
-};
-
-/// Um circulo macio virado para a camera (task 26).
-struct Billboard
-{
-    float position[3] = { 0.0f, 0.0f, 0.0f };
-    float radius = 0.1f;
-    float color[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-    /// 1 SOMA luz ao que esta atras (faisca); 0 COBRE (poeira). Entre os dois,
-    /// mistura.
-    float glow = 0.0f;
 };
 
 // Contadores do quadro ANTERIOR (fechados no `begin()` seguinte).

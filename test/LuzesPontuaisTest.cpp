@@ -60,8 +60,8 @@ TEST(LuzesPontuaisTest, PassandoDoTetoFicamAsQueMaisAparecem)
                                       em(0, 0, 5), em(0, 0, 0) };
     EXPECT_EQ(escolherLuzes(luzes, c.m, 2), 2u); // a de x=30 nao conta: nao apareceria
     ASSERT_EQ(luzes.size(), 2u);
-    EXPECT_EQ(luzes[0].position[2], 5.0f);
-    EXPECT_EQ(luzes[1].position[2], 0.0f);
+    EXPECT_EQ(luzes[0].position.z, 5.0f);
+    EXPECT_EQ(luzes[1].position.z, 0.0f);
     EXPECT_EQ(luzes[1].intensity, 1.0f);
 }
 
@@ -71,5 +71,5 @@ TEST(LuzesPontuaisTest, CabendoTodasAOrdemNaoMuda)
     std::vector<PointLight> luzes = { em(0, 0, -20), em(0, 0, 5) };
     EXPECT_EQ(escolherLuzes(luzes, c.m, 8), 0u);
     ASSERT_EQ(luzes.size(), 2u);
-    EXPECT_EQ(luzes[0].position[2], -20.0f);
+    EXPECT_EQ(luzes[0].position.z, -20.0f);
 }

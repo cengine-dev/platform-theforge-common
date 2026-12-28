@@ -73,7 +73,7 @@
          **Esta propriedade passa a ser a FONTE.** O numero do README e prosa
          para quem le; este e o que o build ve. Quando subir a versao, suba os
          dois — e o `README.md` diz que este manda. -->
-    <TheForgeCommonVersion>0.32.0</TheForgeCommonVersion>
+    <TheForgeCommonVersion>0.33.0</TheForgeCommonVersion>
   </PropertyGroup>
 
   <!-- As pontes de desenho e o casco da janela: as unidades que TODO consumidor
@@ -155,6 +155,23 @@
     <Link>
       <AdditionalDependencies>ozz_base.lib;ozz_animation.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
+  </ItemDefinitionGroup>
+
+  <!-- A PONTE 3D (`ForgeMesh.h`, luz, sombra, particulas), e ela nasce DESLIGADA
+       (task 31).
+
+           <PropertyGroup>
+             <TheForgeCommon3D>true</TheForgeCommon3D>
+           </PropertyGroup>
+           <Import Project="$(CommonRoot)src\TheForgeCommon\TheForgeCommon.props" />
+
+       Posicao e direcao sao o `Vec3` da engine. Quem liga tem de ter
+       `modules\math3d\include` no caminho e compilar o `Math.cpp` dela, como no audio.
+       Sem a propriedade, incluir o `ForgeMesh.h` e um erro que diz o nome dela. -->
+  <ItemDefinitionGroup Condition="'$(TheForgeCommon3D)' == 'true'">
+    <ClCompile>
+      <PreprocessorDefinitions>THEFORGE_COMMON_3D;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
   </ItemDefinitionGroup>
 
   <!-- Os shaders do casco (sprite, line, mesh) mais os rootsigs padrao.

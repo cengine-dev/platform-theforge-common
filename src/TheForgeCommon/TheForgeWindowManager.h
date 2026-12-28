@@ -83,7 +83,8 @@ struct TheForgeWindowDesc
     // Profundidade: enabled=false desliga (o default; ver TheForgeDepthDesc).
     TheForgeDepthDesc depth = {};
 
-    // Ponte 3D (malha do AssetPipelineCmd): enabled=false desliga.
+    // Ponte 3D (malha do AssetPipelineCmd): enabled=false desliga. Exige
+    // `TheForgeCommon3D` no .vcxproj.
     // **Exige `depth.enabled = true`** — malha sem profundidade e ordem do
     // pintor, e o forgemesh recusa em vez de desenhar algo plausivel e errado.
     // O frameCount tambem e preenchido pelo casco.

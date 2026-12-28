@@ -24,7 +24,7 @@
 #include "Common_3/Utilities/Interfaces/ILog.h"
 #include "Common_3/Utilities/Math/MathTypes.h"
 
-#include "ForgeMeshDesc.h"
+#include "ForgeMeshCena.h"
 
 #include "Common_3/Graphics/FSL/defaults.h"
 
@@ -195,11 +195,10 @@ inline void desenharFila(Cmd* cmd, const uint32_t quadro, const mat4& viewProj, 
     const vec4 lx = viewProj.getRow(0);
     const vec4 ly = viewProj.getRow(1);
     const vec4 lz = viewProj.getRow(2);
-    const float longe[3] = { lz.getX(), lz.getY(), lz.getZ() };
+    const cengine::math3d::Vec3 longe = { lz.getX(), lz.getY(), lz.getZ() };
     const vec3 direita = normalize(vec3(lx.getX(), lx.getY(), lx.getZ()));
     const vec3 cima = normalize(vec3(ly.getX(), ly.getY(), ly.getZ()));
-    const auto fundo = [&longe](const forgemesh::Billboard& b)
-    { return longe[0] * b.position[0] + longe[1] * b.position[1] + longe[2] * b.position[2]; };
+    const auto fundo = [&longe](const forgemesh::Billboard& b) { return dot(longe, b.position); };
     std::stable_sort(detalhe::gFila.begin(), detalhe::gFila.end(),
                      [&fundo](const forgemesh::Billboard& a, const forgemesh::Billboard& b)
                      { return fundo(a) > fundo(b); }); // o mais longe primeiro
@@ -212,7 +211,7 @@ inline void desenharFila(Cmd* cmd, const uint32_t quadro, const mat4& viewProj, 
         const float a = b.color[3];
         for (const auto& canto : kCantos)
         {
-            const vec3 p = vec3(b.position[0], b.position[1], b.position[2]) + direita * (canto[0] * b.radius) +
+            const vec3 p = vec3(b.position.x, b.position.y, b.position.z) + direita * (canto[0] * b.radius) +
                            cima * (canto[1] * b.radius);
             *v++ = { { p.getX(), p.getY(), p.getZ() },
                      { canto[0], canto[1] },

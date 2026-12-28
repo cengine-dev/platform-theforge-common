@@ -19,7 +19,7 @@ std::array<float, 3> levar(const float (&m)[16], const float x, const float y, c
     return r;
 }
 
-constexpr float kInclinada[3] = { -0.4f, -1.0f, -0.6f };
+constexpr cengine::math3d::Vec3 kInclinada = { -0.4f, -1.0f, -0.6f };
 
 } // namespace
 
@@ -49,10 +49,9 @@ TEST(SombraDirecionalTest, PontosNoMesmoRaioCaemNoMesmoLugarEOMaisPertoDaLuzVenc
 TEST(SombraDirecionalTest, AEsferaInteiraCabeNoMapa)
 {
     float m[16] = {};
-    for (const auto& luz : { std::array<float, 3>{ -0.4f, -1.0f, -0.6f }, { 0.0f, -1.0f, 0.0f }, { 1.0f, -0.01f, 0.0f } })
+    for (const auto& luz : { cengine::math3d::Vec3{ -0.4f, -1.0f, -0.6f }, { 0.0f, -1.0f, 0.0f }, { 1.0f, -0.01f, 0.0f } })
     {
-        const float dir[3] = { luz[0], luz[1], luz[2] };
-        ASSERT_TRUE(forgemesh::matrizDaSombra(dir, { { 1.0f, 2.0f, 3.0f }, 5.0f }, 512, m));
+        ASSERT_TRUE(forgemesh::matrizDaSombra(luz, { { 1.0f, 2.0f, 3.0f }, 5.0f }, 512, m));
         for (float a = 0.0f; a < 6.3f; a += 0.3f)
         {
             for (float b = -1.5f; b < 1.5f; b += 0.3f)
@@ -95,7 +94,7 @@ TEST(SombraDirecionalTest, AndarMenosQueUmPontoNaoMexeNaSombraParada)
 TEST(SombraDirecionalTest, SemRaioSemMapaOuSemLuzNaoHaSombra)
 {
     float       m[16] = {};
-    const float nada[3] = { 0.0f, 0.0f, 0.0f };
+    const cengine::math3d::Vec3 nada = {};
     EXPECT_FALSE(forgemesh::matrizDaSombra(kInclinada, {}, 1024, m));
     EXPECT_FALSE(forgemesh::matrizDaSombra(kInclinada, { { 0, 0, 0 }, 1.0f }, 0, m));
     EXPECT_FALSE(forgemesh::matrizDaSombra(nada, { { 0, 0, 0 }, 1.0f }, 1024, m));
