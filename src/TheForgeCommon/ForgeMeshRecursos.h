@@ -373,9 +373,8 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
 
 /// Libera uma malha.
 ///
-/// **EXPERIMENTAL** (cengine, ADR 0004), com o `unloadMaterial`: a arena carrega
-/// tudo uma vez e nao os usou. Ficam porque, sem eles, um jogo com fases acumula
-/// memoria de video ate o fim. Vistos na cena 4 do `diorama`.
+/// Sem ela, um jogo com fases acumula memoria de video ate o fim. Quem troca de fase
+/// chega aqui pelo `PacoteDeRecursos`.
 ///
 /// Pode ser chamada a qualquer momento, inclusive depois de desenhar a malha neste
 /// quadro. O handle deixa de valer na hora: desenhar com ele nao desenha nada e

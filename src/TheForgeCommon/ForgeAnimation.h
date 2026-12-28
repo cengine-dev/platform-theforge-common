@@ -174,8 +174,7 @@ inline bool soltarSeLivre(TabelaDeRecursos& vagas, const uint32_t h, void (*cons
     return h;
 }
 
-/// Solta um esqueleto. **EXPERIMENTAL** (cengine, ADR 0004), com o `unloadClip`: vistos
-/// na cena 4 do `diorama`, esperam a arena com fases.
+/// Solta um esqueleto. Quem troca de fase chega aqui pelo `PacoteDeRecursos`.
 ///
 /// Quem o usa (um ator, ou o `forgeskeleton`) tem de sair antes: em uso, ele FICA, com
 /// log, e a funcao devolve false. A memoria e a vaga voltam na hora: nada disto esta na

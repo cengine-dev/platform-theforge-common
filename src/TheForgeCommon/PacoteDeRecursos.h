@@ -2,9 +2,6 @@
 
 // PacoteDeRecursos — o que se carrega junto sai junto (task 34).
 //
-// EXPERIMENTAL (cengine, ADR 0004): visto na cena 4 do `diorama`, espera a arena com
-// fases.
-//
 //     PacoteDeRecursos cripta;
 //     const auto chao = cripta.loadMesh("cripta.bin");
 //     const auto rig  = cripta.loadRig("gigante/skeleton.ozz");
@@ -20,8 +17,15 @@
 // pacotes e nao sabe se o arquivo ja foi carregado por outro. O que vale para o jogo
 // todo mora num pacote que dura o jogo todo.
 //
-// Uma fase que troca de pacote no mesmo quadro ocupa as vagas das duas por alguns
-// quadros: ver o `forgemesh::unloadMesh`.
+// Trocar de pacote no mesmo quadro ocupa as vagas dos dois por alguns quadros (ver o
+// `forgemesh::unloadMesh`). Para nunca ter os dois na memoria, com a tela preta:
+//
+//     1. `unload()`, e o quadro acaba;
+//     2. nos seguintes, esperar `forgemesh::lastFrameStats().esperandoGpu == 0`;
+//     3. carregar o novo.
+//
+// E o que fazem a arena (`trocarCenario`) e a cena 11 do `diorama`, cada uma com o seu
+// laco: a cena mede cada passo, e tambem mostra a ordem contraria.
 
 #include <vector>
 
