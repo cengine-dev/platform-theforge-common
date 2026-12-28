@@ -1,0 +1,23 @@
+// O mapa de SOMBRA (task 24): a malha vista pela luz. So profundidade, e por isso
+// nao ha fragment shader.
+
+#include "mesh.srt.h"
+
+STRUCT(VSInput)
+{
+    DATA(float3, Position, POSITION);
+};
+
+STRUCT(VSOutput)
+{
+    DATA(float4, Position, SV_Position);
+};
+
+ROOT_SIGNATURE(DefaultRootSignature)
+VSOutput VS_MAIN(VSInput In)
+{
+    INIT_MAIN;
+    VSOutput Out;
+    Out.Position = mul(gQuadro.luzViewProj, mul(gObjeto.modelo, float4(In.Position, 1.0f)));
+    RETURN(Out);
+}

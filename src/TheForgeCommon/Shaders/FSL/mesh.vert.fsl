@@ -48,6 +48,7 @@ STRUCT(VSOutput)
     DATA(float3, Normal, NORMAL);
     DATA(float3, Tangent, TANGENT);
     DATA(float2, UV, TEXCOORD0);
+    DATA(float3, Mundo, TEXCOORD1); // para a sombra (task 24)
 };
 
 ROOT_SIGNATURE(DefaultRootSignature)
@@ -59,7 +60,9 @@ VSOutput VS_MAIN(VSInput In)
     // conjunto PerFrame e a `modelo` no PerDraw, porque mudam em cadencias
     // diferentes. Ate a 0.22.1 a CPU compunha `mvp` e mandava uma matriz so --
     // o que custava reescrever a camera dentro de cada objeto.
-    Out.Position = mul(gQuadro.viewProj, mul(gObjeto.modelo, float4(In.Position, 1.0f)));
+    float4 mundo = mul(gObjeto.modelo, float4(In.Position, 1.0f));
+    Out.Position = mul(gQuadro.viewProj, mundo);
+    Out.Mundo = mundo.xyz;
     // Desempacota a normal octaedral e a leva ao espaco de MUNDO.
     Out.Normal = normalParaOMundo(gObjeto.modelo, decodeDir(unpackUnorm2x16(In.Normal)));
 

@@ -30,6 +30,9 @@ The Forge usado pelos jogos de estudo.
 | 21 | [O casco como BIBLIOTECA](21-o-casco-como-biblioteca.md) | **todo** — proposta escrita (revisao arquitetural 3.1/3.2) | Plataforma / Infra |
 | 22 | [A tangente que nao veio](22-a-tangente-que-nao-veio.md) | **todo** — a 2a metade do achado 3.13 | Plataforma / 3D |
 | 23 | [O `.props` diz o que o casco TEM, e nao o que ele EXIGE](23-o-props-declara-o-que-exige.md) | **todo** — buraco da task 16 | Plataforma / Infra |
+| 24 | [Sombra da luz direcional](24-sombra-da-luz-direcional.md) | **done** (0.27.0) | Plataforma / 3D |
+| 25 | [Transparencia](25-transparencia.md) | **done** (0.27.0) | Plataforma / 3D |
+| 26 | [Particulas](26-particulas.md) | **done** (0.27.0) | Plataforma / 3D |
 
 ## As tres tasks de DIVIDA (15-17), registradas em 2026-09-06
 

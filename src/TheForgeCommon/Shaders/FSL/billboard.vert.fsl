@@ -1,0 +1,29 @@
+// Um ponto de luz ou poeira (task 26). Os cantos ja vem virados para a camera, da
+// CPU: sao poucos, e mudam todos a cada quadro.
+
+#include "mesh.srt.h"
+
+STRUCT(VSInput)
+{
+    DATA(float3, Position, POSITION);
+    DATA(float2, UV, TEXCOORD0);
+    DATA(float4, Color, COLOR);
+};
+
+STRUCT(VSOutput)
+{
+    DATA(float4, Position, SV_Position);
+    DATA(float2, UV, TEXCOORD0);
+    DATA(float4, Color, COLOR);
+};
+
+ROOT_SIGNATURE(DefaultRootSignature)
+VSOutput VS_MAIN(VSInput In)
+{
+    INIT_MAIN;
+    VSOutput Out;
+    Out.Position = mul(gQuadro.viewProj, float4(In.Position, 1.0f));
+    Out.UV = In.UV;
+    Out.Color = In.Color;
+    RETURN(Out);
+}

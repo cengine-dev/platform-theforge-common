@@ -65,6 +65,14 @@ struct MeshBatcherDesc
     /// dropado e contado em `Stats::dropped`.
     uint32_t maxJuntas = 1024;
 
+    /// O lado do mapa de SOMBRA, em pontos (task 24). **Zero desliga:** nenhum
+    /// mapa e nenhum pipeline sao criados. 2048 serve para uma arena de ~20 m.
+    /// Ligado, ainda e a cena quem diz onde ha sombra, com `setShadow`.
+    uint32_t shadowMapSize = 0;
+
+    /// Quantos billboards (particulas) cabem num quadro (task 26). Zero desliga.
+    uint32_t maxBillboards = 0;
+
     /// Frames in flight do casco. Preenchido pelo casco, nao pelo jogo.
     uint32_t frameCount = 2;
 };
@@ -121,6 +129,14 @@ struct MaterialDesc
 
     /// Multiplica o mapa de cor. Sozinho, e o material sem textura.
     float baseColorFactor[3] = { 1.0f, 1.0f, 1.0f };
+
+    /// Abaixo de 1 o corpo e TRANSPARENTE (task 25), e o alfa do mapa de cor passa
+    /// a contar. Ele e desenhado depois dos opacos, do mais longe para o mais
+    /// perto, e nao faz sombra.
+    ///
+    /// A ordem e por OBJETO, pela origem dele: dois transparentes que se atravessam
+    /// saem errados numa parte.
+    float opacity = 1.0f;
 };
 
 /// O modo de CONFERENCIA, ate a task 19 transforma-lo em variante de pipeline.
@@ -135,11 +151,24 @@ struct ModoDeConferencia
     bool usarMaterial = true;
 };
 
+/// Um circulo macio virado para a camera (task 26). **EXPERIMENTAL.**
+struct Billboard
+{
+    float position[3] = { 0.0f, 0.0f, 0.0f };
+    float radius = 0.1f;
+    float color[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+    /// 1 SOMA luz ao que esta atras (faisca); 0 COBRE (poeira). Entre os dois,
+    /// mistura.
+    float glow = 0.0f;
+};
+
 // Contadores do quadro ANTERIOR (fechados no `begin()` seguinte).
 struct Stats
 {
     uint32_t draws = 0;
-    uint32_t dropped = 0; // objetos perdidos por lote cheio
+    uint32_t dropped = 0; // objetos e billboards perdidos por lote cheio
+    uint32_t sombras = 0; // objetos desenhados no mapa de sombra
+    uint32_t billboards = 0;
     uint32_t instanceCapacity = 0;
     uint32_t juntas = 0; // matrizes de junta gastas pelos corpos animados
 

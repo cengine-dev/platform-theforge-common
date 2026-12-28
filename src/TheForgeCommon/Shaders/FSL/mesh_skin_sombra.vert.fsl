@@ -1,0 +1,28 @@
+// O mapa de sombra de uma malha DEFORMADA. A pose e a mesma do `mesh_skin.vert`:
+// se as duas divergirem, a sombra faz um movimento e o corpo faz outro.
+
+#include "mesh.srt.h"
+#include "mesh_pose.h.fsl"
+
+STRUCT(VSInput)
+{
+    DATA(float3, Position, POSITION);
+    DATA(uint4, Joints, JOINTS);
+    DATA(float4, Weights, WEIGHTS);
+};
+
+STRUCT(VSOutput)
+{
+    DATA(float4, Position, SV_Position);
+};
+
+ROOT_SIGNATURE(DefaultRootSignature)
+VSOutput VS_MAIN(VSInput In)
+{
+    INIT_MAIN;
+    VSOutput Out;
+    Pose   pose = poseDoVertice(In.Joints, In.Weights);
+    float3 posicao = pose.c0 * In.Position.x + pose.c1 * In.Position.y + pose.c2 * In.Position.z + pose.c3;
+    Out.Position = mul(gQuadro.luzViewProj, mul(gObjeto.modelo, float4(posicao, 1.0f)));
+    RETURN(Out);
+}

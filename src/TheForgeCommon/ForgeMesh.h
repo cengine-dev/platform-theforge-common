@@ -43,6 +43,11 @@
 // minuscula, e cada uma tem matriz propria. As duas coisas resolvem problemas
 // opostos.
 //
+// **1b. O `draw` ENFILEIRA, e a GPU so desenha no fim da cena** (task 24): a
+// sombra e desenhada antes de tudo, e os transparentes depois dos opacos. A
+// ordem em que a cena chama nao importa. Quem gravar comando proprio pelo
+// `forgeframe::cmd()` no meio da cena grava ANTES das malhas.
+//
 // **2. Ele desenha ANTES do overlay, e nunca depois.** As pontes 2D chamam
 // `forgeframe::enterOverlay()` no primeiro desenho do quadro, e a partir dali o
 // quadro nao tem mais profundidade (ver `ForgeFrame.h`). Esta ponte **nao**
@@ -59,7 +64,9 @@
 // link de todo mundo. Estado em variavel `inline` (C++17): uma instancia por
 // programa, zero unidade de traducao nova.
 
+#include <algorithm>
 #include <cstdint>
+#include <vector>
 
 // The-Forge (o include path do projeto aponta para a raiz do The-Forge).
 #include "Common_3/Graphics/Interfaces/IGraphics.h"
@@ -67,8 +74,11 @@
 #include "Common_3/Utilities/Interfaces/ILog.h"
 #include "Common_3/Utilities/Math/MathTypes.h"
 
+#include "ForgeBillboard.h"
 #include "ForgeFrame.h"
+#include "ForgeMatriz.h"
 #include "ForgeMeshDesc.h"
+#include "SombraDirecional.h"
 #include "TabelaDeRecursos.h"
 
 // O defaults.h do FSL TEM de vir antes do .srt.h: e ele que define as macros
@@ -232,6 +242,27 @@ inline bool gAlocado = false;
 
 inline Shader*   gShaders[kVariantes] = {};
 inline Pipeline* gPipelines[kVariantes] = {};
+inline Pipeline* gTransparentes[kVariantes] = {}; // o mesmo shader, com mistura (task 25)
+
+// A sombra (task 24). Tudo NULL com `shadowMapSize` zero.
+inline Shader*       gShadersDeSombra[kVariantes] = {};
+inline Pipeline*     gPipelinesDeSombra[kVariantes] = {};
+inline RenderTarget* gMapaDeSombraRT = NULL;
+inline AreaDeSombra  gAreaDeSombra = {};
+inline ResourceState gEstadoDoMapa = RESOURCE_STATE_DEPTH_WRITE;
+
+/// Um desenho pedido pela cena, a espera do fim dela.
+struct Pedido
+{
+    uint32_t malha = 0;    // a vaga em `gMalhas`
+    uint32_t objeto = 0;   // o indice no conjunto PerDraw
+    uint32_t material = 0; // o indice no conjunto PerBatch
+    Variante variante = kSimples;
+    float    origem[3] = {};
+};
+inline std::vector<Pedido> gOpacosDoQuadro;
+inline std::vector<Pedido> gTransparentesDoQuadro;
+inline bool                gFilaExecutada = false;
 
 // **Um conjunto por FREQUENCIA** (task 18). Ate a 0.22.1 havia um so, chamado
 // `PerFrame` e ligado por DESENHO, carregando as tres cadencias juntas.
@@ -244,11 +275,6 @@ inline Buffer** gCbDoMaterial = NULL;  // maxMaterials + 1
 inline Buffer** gCbDoObjeto = NULL;    // frameCount x maxInstances
 inline Buffer** gBufDeJuntas = NULL;   // frameCount, com maxJuntas matrizes cada
 inline uint32_t gJuntasUsadas = 0;     // neste quadro
-
-// O `PerFrame` e escrito UMA vez por quadro, no primeiro `draw`. Ver o
-// comentario do `draw` sobre por que isso vira um contrato para a cena.
-inline bool gQuadroEscrito = false;
-inline bool gAvisouSetterTardio = false;
 
 inline Geometry** gMalhas = NULL;
 // So nas malhas animadas: a pose de repouso inversa e o mapa "junta da malha ->
@@ -263,7 +289,7 @@ inline Texture** gTexturas = NULL; // 2 por material carregado
 inline Texture*       gCorPadrao = NULL;
 inline Texture*       gNormalPadrao = NULL;
 inline TabelaDeRecursos gVagasDeMaterial;
-inline MaterialHandle gMaterialDoQuadro = kSemMaterial;
+inline std::vector<bool> gMaterialTransparente; // por vaga
 
 // quadro em andamento
 inline Cmd*     gCmd = NULL;
@@ -279,6 +305,9 @@ inline bool gHandleInvalidoLogado = false;
 inline bool gSkinInvalidoLogado = false;
 inline bool gJuntasEstouradasLogado = false;
 inline bool gMaterialInvalidoLogado = false;
+inline bool gBillboardEstouradoLogado = false;
+inline bool gSombraDesligadaLogado = false;
+inline bool gForaDaCenaLogado = false;
 
 // A luz do quadro. Vale ate a proxima chamada de `setLight`/`setAmbient`, como
 // a camera -- e, como ela, e estado de CENA e nao de objeto: dois corpos no
@@ -397,17 +426,21 @@ inline uint32_t capacidadeDeJuntas()
     return (gDesc.skinning && gDesc.maxJuntas > 0) ? gDesc.maxJuntas : 1u;
 }
 
-/// Liga os dois mapas e o fator de um slot do descriptor set de material.
+/// Liga os mapas e o fator de um slot do descriptor set de material.
 inline void ligarMaterial(const uint32_t slot, Texture* cor, Texture* normal)
 {
-    DescriptorData recursos[3] = {};
+    // Sem sombra o shader nem le o mapa; o branco so preenche o descritor.
+    Texture*       sombra = gMapaDeSombraRT ? gMapaDeSombraRT->pTexture : gCorPadrao;
+    DescriptorData recursos[4] = {};
     recursos[0].mIndex = SRT_RES_IDX(MeshSrtData, PerBatch, gMaterial);
     recursos[0].ppBuffers = &gCbDoMaterial[slot];
     recursos[1].mIndex = SRT_RES_IDX(MeshSrtData, PerBatch, gMapaDeCor);
     recursos[1].ppTextures = &cor;
     recursos[2].mIndex = SRT_RES_IDX(MeshSrtData, PerBatch, gMapaDeNormal);
     recursos[2].ppTextures = &normal;
-    updateDescriptorSet(gRenderer, slot, gConjuntoDeMaterial, 3, recursos);
+    recursos[3].mIndex = SRT_RES_IDX(MeshSrtData, PerBatch, gMapaDeSombra);
+    recursos[3].ppTextures = &sombra;
+    updateDescriptorSet(gRenderer, slot, gConjuntoDeMaterial, 4, recursos);
 }
 
 } // namespace detalhe
@@ -457,6 +490,10 @@ inline void init(Renderer* renderer, const MeshBatcherDesc& desc)
 
     detalhe::gVagasDeMalha.iniciar(desc.maxMeshes);
     detalhe::gVagasDeMaterial.iniciar(desc.maxMaterials);
+    detalhe::gMaterialTransparente.assign(desc.maxMaterials, false);
+    detalhe::gOpacosDoQuadro.reserve(desc.maxInstances);
+    detalhe::gTransparentesDoQuadro.reserve(desc.maxInstances);
+    forgebillboard::iniciar(desc.maxBillboards, desc.frameCount);
 
     detalhe::gMalhas = (Geometry**)tf_calloc(desc.maxMeshes, sizeof(Geometry*));
     detalhe::gDadosDeSkin = (GeometryData**)tf_calloc(desc.maxMeshes, sizeof(GeometryData*));
@@ -493,6 +530,7 @@ inline void exit()
     detalhe::gTexturas = NULL;
     detalhe::gVagasDeMalha.iniciar(0);
     detalhe::gVagasDeMaterial.iniciar(0);
+    forgeframe::detalhe::gBeforeOverlay = NULL;
     detalhe::gRenderer = NULL;
     detalhe::gEnabled = false;
     detalhe::gAlocado = false;
@@ -530,6 +568,40 @@ inline void load(const ReloadDesc* reloadDesc, const TinyImageFormat colorFormat
         {
             shaderDesc.mVert.pFileName = "mesh_skin.vert"; // o fragment e o mesmo
             addShader(detalhe::gRenderer, &shaderDesc, &detalhe::gShaders[kComEsqueleto]);
+        }
+        if (detalhe::gDesc.shadowMapSize > 0)
+        {
+            ShaderLoadDesc sombraDesc = {}; // sem fragment: so a profundidade
+            sombraDesc.mVert.pFileName = "mesh_sombra.vert";
+            addShader(detalhe::gRenderer, &sombraDesc, &detalhe::gShadersDeSombra[kSimples]);
+            if (detalhe::gDesc.skinning)
+            {
+                sombraDesc.mVert.pFileName = "mesh_skin_sombra.vert";
+                addShader(detalhe::gRenderer, &sombraDesc, &detalhe::gShadersDeSombra[kComEsqueleto]);
+            }
+
+            RenderTargetDesc mapa = {};
+            mapa.mWidth = detalhe::gDesc.shadowMapSize;
+            mapa.mHeight = detalhe::gDesc.shadowMapSize;
+            mapa.mDepth = 1;
+            mapa.mArraySize = 1;
+            mapa.mMipLevels = 1;
+            mapa.mSampleCount = SAMPLE_COUNT_1;
+            mapa.mFormat = TinyImageFormat_D32_SFLOAT;
+            mapa.mClearValue.depth = 1.0f; // Z padrao, como o resto do casco
+            // O `addRenderTarget` SOMA o DEPTH_WRITE ao que vier aqui, e escrita
+            // com leitura e um estado que nao existe. Quem poe para leitura e a
+            // `levarMapaPara`.
+            mapa.mStartState = RESOURCE_STATE_DEPTH_WRITE;
+            detalhe::gEstadoDoMapa = RESOURCE_STATE_DEPTH_WRITE;
+            mapa.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+            mapa.pName = "ForgeMesh mapa de sombra";
+            addRenderTarget(detalhe::gRenderer, &mapa, &detalhe::gMapaDeSombraRT);
+            if (detalhe::gMapaDeSombraRT == NULL)
+            {
+                LOGF(eERROR, "[forgemesh] mapa de sombra %ux%u falhou - a cena fica sem sombra", mapa.mWidth,
+                     mapa.mHeight);
+            }
         }
 
         const uint32_t quadros = detalhe::gDesc.frameCount;
@@ -683,8 +755,49 @@ inline void load(const ReloadDesc* reloadDesc, const TinyImageFormat colorFormat
             grafico.pVertexLayout = &layout;
             grafico.pShaderProgram = detalhe::gShaders[v];
             addPipeline(detalhe::gRenderer, &desc, &detalhe::gPipelines[v]);
+
+            // O transparente: mistura, e nao escreve profundidade. Se
+            // escrevesse, um vidro esconderia o que fosse desenhado atras dele.
+            BlendStateDesc blend = {};
+            blend.mSrcFactors[0] = BC_SRC_ALPHA;
+            blend.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
+            blend.mSrcAlphaFactors[0] = BC_ZERO;
+            blend.mDstAlphaFactors[0] = BC_ONE;
+            blend.mBlendModes[0] = BM_ADD;
+            blend.mBlendAlphaModes[0] = BM_ADD;
+            blend.mColorWriteMasks[0] = COLOR_MASK_ALL;
+            blend.mRenderTargetMask = BLEND_STATE_TARGET_0;
+            DepthStateDesc soLeitura = profundidade;
+            soLeitura.mDepthWrite = false;
+            grafico.pBlendState = &blend;
+            grafico.pDepthState = &soLeitura;
+            addPipeline(detalhe::gRenderer, &desc, &detalhe::gTransparentes[v]);
+            grafico.pBlendState = NULL;
+            grafico.pDepthState = &profundidade;
+
+            if (detalhe::gMapaDeSombraRT == NULL)
+            {
+                continue;
+            }
+            // A sombra: sem cor. O corpo alem do volume e grampeado, e nao
+            // recortado, para que um mais alto que a area ainda faca sombra.
+            RasterizerStateDesc daLuz = rasterizador;
+            daLuz.mSlopeScaledDepthBias = 1.5f;
+            daLuz.mDepthClampEnable = true;
+            PipelineDesc sombraDesc = desc;
+            GraphicsPipelineDesc& sombra = sombraDesc.mGraphicsDesc;
+            sombra.mRenderTargetCount = 0;
+            sombra.pColorFormats = NULL;
+            sombra.mSampleCount = SAMPLE_COUNT_1;
+            sombra.mSampleQuality = 0;
+            sombra.mDepthStencilFormat = TinyImageFormat_D32_SFLOAT;
+            sombra.pRasterizerState = &daLuz;
+            sombra.pShaderProgram = detalhe::gShadersDeSombra[v];
+            addPipeline(detalhe::gRenderer, &sombraDesc, &detalhe::gPipelinesDeSombra[v]);
         }
     }
+
+    forgebillboard::carregar(detalhe::gRenderer, reloadDesc, colorFormat, sampleCount, sampleQuality, depthFormat);
 }
 
 inline void unload(const ReloadDesc* reloadDesc)
@@ -696,15 +809,19 @@ inline void unload(const ReloadDesc* reloadDesc)
 
     if (reloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
     {
-        for (Pipeline*& pipeline : detalhe::gPipelines)
+        for (auto* grupo : { &detalhe::gPipelines, &detalhe::gTransparentes, &detalhe::gPipelinesDeSombra })
         {
-            if (pipeline)
+            for (Pipeline*& pipeline : *grupo)
             {
-                removePipeline(detalhe::gRenderer, pipeline);
-                pipeline = NULL;
+                if (pipeline)
+                {
+                    removePipeline(detalhe::gRenderer, pipeline);
+                    pipeline = NULL;
+                }
             }
         }
     }
+    forgebillboard::descarregar(detalhe::gRenderer, reloadDesc);
 
     if (reloadDesc->mType & RELOAD_TYPE_SHADER)
     {
@@ -736,16 +853,157 @@ inline void unload(const ReloadDesc* reloadDesc)
             removeResource(detalhe::gNormalPadrao);
             detalhe::gNormalPadrao = NULL;
         }
-        for (Shader*& shader : detalhe::gShaders)
+        for (auto* grupo : { &detalhe::gShaders, &detalhe::gShadersDeSombra })
         {
-            if (shader)
+            for (Shader*& shader : *grupo)
             {
-                removeShader(detalhe::gRenderer, shader);
-                shader = NULL;
+                if (shader)
+                {
+                    removeShader(detalhe::gRenderer, shader);
+                    shader = NULL;
+                }
             }
+        }
+        if (detalhe::gMapaDeSombraRT)
+        {
+            removeRenderTarget(detalhe::gRenderer, detalhe::gMapaDeSombraRT);
+            detalhe::gMapaDeSombraRT = NULL;
         }
     }
 }
+
+namespace detalhe {
+
+/// Escreve camera, luz, ambiente e sombra do quadro.
+inline void escreverQuadro(const bool comSombra, const mat4& daLuz)
+{
+    UniformeDoQuadro quadro = {};
+    quadro.viewProj = gViewProj;
+
+    // **A negacao acontece aqui**, uma vez por QUADRO agora: o desc guarda
+    // "para onde a luz viaja" (convencao do Blender) e o shader quer "de
+    // onde ela vem", que e o sinal que o `dot(N, L)` espera.
+    //
+    // `float4` e nao `vec4`: o `DATA(float4, ...)` do FSL expande, no lado
+    // C++, para o `float4` POD do ModifiedSonyMath -- so `float4x4` e
+    // remapeado (para `mat4`, `fsl_srt.h:34`). Os dois existem e nao se
+    // convertem.
+    const vec3  viaja = vec3(gLuz.direction[0], gLuz.direction[1], gLuz.direction[2]);
+    const float comprimento = length(viaja);
+    const vec3  vem = (comprimento > 1e-6f) ? (-viaja / comprimento) : vec3(0.0f, 1.0f, 0.0f);
+
+    quadro.luzDirecao = float4(vem.getX(), vem.getY(), vem.getZ(), 0.0f); // w nao usado
+    quadro.luzCor =
+        float4(gLuz.color[0], gLuz.color[1], gLuz.color[2], gLuz.intensity);
+    quadro.ambiente = float4(gAmbiente.color[0], gAmbiente.color[1],
+                             gAmbiente.color[2], gAmbiente.intensity);
+    // `x != 0` LIGA a conferencia. O sentido inverteu em relacao ao
+    // `albedo.w` da 0.22.1, onde zero ligava -- e esta escrito nos dois
+    // lados.
+    quadro.modoDeConferencia = float4(gModo.usarMaterial ? 0.0f : 1.0f, 0.0f, 0.0f, 0.0f);
+
+    if (comSombra)
+    {
+        quadro.luzViewProj = daLuz;
+        quadro.sombra = float4((float)gDesc.shadowMapSize, texelDaSombra(gAreaDeSombra, gDesc.shadowMapSize), 0.0f, 0.0f);
+    }
+
+    escreverCb(gCbDoQuadro[gFrameIndex], quadro);
+}
+
+/// Deixa o mapa de sombra pronto para escrever ou para ler. Nada a fazer se ja esta.
+inline void levarMapaPara(const ResourceState estado)
+{
+    if (gMapaDeSombraRT != NULL && gEstadoDoMapa != estado)
+    {
+        RenderTargetBarrier barreira = { gMapaDeSombraRT, gEstadoDoMapa, estado };
+        cmdResourceBarrier(gCmd, 0, NULL, 0, NULL, 1, &barreira);
+        gEstadoDoMapa = estado;
+    }
+}
+
+/// Um desenho. `comMaterial` falso no passe de sombra, que nao le o conjunto dele.
+inline void executar(const Pedido& p, Pipeline* const* pipelines, const bool comMaterial)
+{
+    Geometry* g = gMalhas[p.malha];
+    cmdBindPipeline(gCmd, pipelines[p.variante]);
+    cmdBindDescriptorSet(gCmd, gFrameIndex, gConjuntoDoQuadro);
+    // Trocar o material de um objeto e trocar este indice -- **a geometria nao
+    // volta a passar**, que e o criterio 4 da task 12.
+    if (comMaterial)
+    {
+        cmdBindDescriptorSet(gCmd, p.material, gConjuntoDeMaterial);
+    }
+    cmdBindDescriptorSet(gCmd, p.objeto, gConjuntoDoObjeto);
+    cmdBindVertexBuffer(gCmd, 1, &g->pVertexBuffers[0], g->mVertexStrides, NULL);
+    cmdBindIndexBuffer(gCmd, g->pIndexBuffer, g->mIndexType, 0);
+    cmdDrawIndexed(gCmd, g->mIndexCount, 0, 0);
+}
+
+/// Desenha o que a cena pediu, na ordem que a imagem exige: o mapa de sombra, os
+/// opacos, os transparentes do mais longe para o mais perto, e os billboards.
+///
+/// Roda uma vez por quadro: quando a primeira ponte 2D abre o overlay ou, se
+/// nenhuma abrir, no `end()`.
+inline void executarFila()
+{
+    if (gCmd == NULL || gFilaExecutada)
+    {
+        return;
+    }
+    gFilaExecutada = true;
+
+    float      m[16] = {};
+    const bool comSombra = gMapaDeSombraRT != NULL && !gOpacosDoQuadro.empty() &&
+                           matrizDaSombra(gLuz.direction, gAreaDeSombra, gDesc.shadowMapSize, m);
+    escreverQuadro(comSombra, comSombra ? deColunaMaior(m) : mat4::identity());
+
+    if (comSombra)
+    {
+        cmdBindRenderTargets(gCmd, NULL);
+        levarMapaPara(RESOURCE_STATE_DEPTH_WRITE);
+
+        BindRenderTargetsDesc alvo = {};
+        alvo.mDepthStencil = { gMapaDeSombraRT, LOAD_ACTION_CLEAR };
+        cmdBindRenderTargets(gCmd, &alvo);
+        cmdSetViewport(gCmd, 0.0f, 0.0f, (float)gDesc.shadowMapSize, (float)gDesc.shadowMapSize, 0.0f, 1.0f);
+        cmdSetScissor(gCmd, 0, 0, gDesc.shadowMapSize, gDesc.shadowMapSize);
+        for (const Pedido& p : gOpacosDoQuadro)
+        {
+            executar(p, gPipelinesDeSombra, false);
+        }
+        gCurrent.sombras = (uint32_t)gOpacosDoQuadro.size();
+
+        cmdBindRenderTargets(gCmd, NULL);
+    }
+    if (gEstadoDoMapa != RESOURCE_STATE_SHADER_RESOURCE && gMapaDeSombraRT != NULL)
+    {
+        // Tambem no primeiro quadro SEM sombra: o mapa fica ligado ao material.
+        levarMapaPara(RESOURCE_STATE_SHADER_RESOURCE);
+        forgeframe::returnToScene();
+    }
+
+    for (const Pedido& p : gOpacosDoQuadro)
+    {
+        executar(p, gPipelines, true);
+    }
+
+    const vec4  linha = gViewProj.getRow(2);
+    const float fundo[3] = { linha.getX(), linha.getY(), linha.getZ() };
+    const auto  distancia = [&fundo](const Pedido& p)
+    { return fundo[0] * p.origem[0] + fundo[1] * p.origem[1] + fundo[2] * p.origem[2]; };
+    std::stable_sort(gTransparentesDoQuadro.begin(), gTransparentesDoQuadro.end(),
+                     [&distancia](const Pedido& a, const Pedido& b)
+                     { return distancia(a) > distancia(b); });
+    for (const Pedido& p : gTransparentesDoQuadro)
+    {
+        executar(p, gTransparentes, true);
+    }
+
+    forgebillboard::desenharFila(gCmd, gFrameIndex, gViewProj, gConjuntoDoQuadro);
+}
+
+} // namespace detalhe
 
 inline void begin(Cmd* cmd, const uint32_t frameIndex)
 {
@@ -762,13 +1020,21 @@ inline void begin(Cmd* cmd, const uint32_t frameIndex)
     detalhe::gFrameIndex = frameIndex;
     detalhe::gUsadas = 0;
     detalhe::gJuntasUsadas = 0;
-    detalhe::gQuadroEscrito = false;
+    detalhe::gOpacosDoQuadro.clear();
+    detalhe::gTransparentesDoQuadro.clear();
+    forgebillboard::detalhe::gFila.clear();
+    detalhe::gFilaExecutada = false;
+    forgeframe::detalhe::gBeforeOverlay = detalhe::executarFila;
 
     detalhe::gLastFrame = detalhe::gCurrent;
     detalhe::gCurrent = {};
 }
 
-inline void end() { detalhe::gCmd = NULL; }
+inline void end()
+{
+    detalhe::executarFila(); // o quadro que nao teve overlay
+    detalhe::gCmd = NULL;
+}
 
 // --- carga de malha (chamada pela CENA, fora do quadro) ---
 
@@ -935,7 +1201,8 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
     // vezes, e "material" nao era uma unidade que se ligasse de uma vez.
     UniformeDoMaterial uniforme = {};
     uniforme.baseColor = float4(material.baseColorFactor[0], material.baseColorFactor[1],
-                                material.baseColorFactor[2], 1.0f);
+                                material.baseColorFactor[2], material.opacity);
+    detalhe::gMaterialTransparente[vaga] = material.opacity < 1.0f;
     detalhe::escreverCb(detalhe::gCbDoMaterial[vaga + 1u], uniforme);
 
     detalhe::ligarMaterial(vaga + 1u, cor ? cor : detalhe::gCorPadrao, normal ? normal : detalhe::gNormalPadrao);
@@ -977,30 +1244,14 @@ inline void unloadMaterial(const MaterialHandle h)
 // --- desenho (modo imediato, dentro do quadro) ---
 
 /// A camera do quadro: `projecao * vista`. Vale ate a proxima chamada.
-/// Avisa, uma vez por execucao, quando estado de QUADRO chega depois de o
-/// quadro ja ter sido escrito.
 ///
-/// Desde a task 18 a camera e a luz vao para a GPU **uma vez por quadro**, no
-/// primeiro `draw`. Mexer nelas depois disso nao tem efeito naquele quadro --
-/// antes tinha, porque cada objeto carregava a sua copia. E uma mudanca de
-/// contrato, e ela precisa falhar com voz em vez de ignorar em silencio.
-inline void avisarSeTardio(const char* quem)
-{
-    if (detalhe::gQuadroEscrito && !detalhe::gAvisouSetterTardio)
-    {
-        LOGF(eWARNING,
-             "[forgemesh] %s chamado DEPOIS do primeiro draw do quadro: sem efeito ate o proximo. "
-             "Estado de quadro (camera, luz, ambiente, modo) vai a GPU no primeiro desenho.",
-             quem);
-        detalhe::gAvisouSetterTardio = true;
-    }
-}
-
+/// Camera, luz, ambiente, sombra e modo valem para o QUADRO INTEIRO: vao a GPU no
+/// fim da cena, e o ultimo valor posto e o que conta. A ordem em relacao aos
+/// `draw` nao importa.
 inline void setCamera(const mat4& viewProj)
 {
     if (detalhe::gEnabled)
     {
-        avisarSeTardio("setCamera");
         detalhe::gViewProj = viewProj;
     }
 }
@@ -1013,7 +1264,6 @@ inline void setLight(const DirectionalLight& luz)
 {
     if (detalhe::gEnabled)
     {
-        avisarSeTardio("setLight");
         detalhe::gLuz = luz;
     }
 }
@@ -1023,8 +1273,24 @@ inline void setAmbient(const Ambient& ambiente)
 {
     if (detalhe::gEnabled)
     {
-        avisarSeTardio("setAmbient");
         detalhe::gAmbiente = ambiente;
+    }
+}
+
+/// Onde ha sombra (task 24). **EXPERIMENTAL.** Vale ate a proxima chamada; raio
+/// zero desliga. Exige `mesh.shadowMapSize` na desc.
+///
+/// A luz e a do `setLight`. Todo corpo opaco faz e recebe sombra.
+inline void setShadow(const AreaDeSombra& area)
+{
+    if (detalhe::gEnabled)
+    {
+        if (area.radius > 0.0f && detalhe::gDesc.shadowMapSize == 0 && !detalhe::gSombraDesligadaLogado)
+        {
+            LOGF(eWARNING, "[forgemesh] setShadow com mesh.shadowMapSize zero - a cena fica sem sombra");
+            detalhe::gSombraDesligadaLogado = true;
+        }
+        detalhe::gAreaDeSombra = area;
     }
 }
 
@@ -1034,7 +1300,6 @@ inline void setModoDeConferencia(const ModoDeConferencia& modo)
 {
     if (detalhe::gEnabled)
     {
-        avisarSeTardio("setModoDeConferencia");
         detalhe::gModo = modo;
     }
 }
@@ -1047,6 +1312,16 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
 {
     if (!detalhe::gEnabled || detalhe::gCmd == NULL || detalhe::gPipelines[kSimples] == NULL)
     {
+        return;
+    }
+    if (detalhe::gFilaExecutada)
+    {
+        if (!detalhe::gForaDaCenaLogado)
+        {
+            LOGF(eWARNING, "[forgemesh] draw depois do texto, sprite ou linha: a cena 3D ja fechou. Desenhe a malha antes");
+            detalhe::gForaDaCenaLogado = true;
+        }
+        ++detalhe::gCurrent.dropped;
         return;
     }
     if (!detalhe::gVagasDeMalha.vale(h))
@@ -1129,47 +1404,6 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
     const uint32_t trecho = detalhe::gFrameIndex * detalhe::gDesc.maxInstances + detalhe::gUsadas;
     ++detalhe::gUsadas;
 
-    // ---- o quadro, UMA vez (task 18) ----
-    //
-    // Camera, luz, ambiente e o modo de conferencia vao a GPU no PRIMEIRO
-    // desenho do quadro, e nao em cada objeto. Antes da task 18 eles viajavam
-    // dentro do buffer de cada corpo: dois corpos, duas copias da mesma luz.
-    //
-    // **O contrato que isto cria para a cena:** estado de quadro tem de ser
-    // posto ANTES do primeiro `draw`. Chamar `setCamera`/`setLight` depois nao
-    // tem efeito naquele quadro, e os setters avisam (uma vez) quando isso
-    // acontece.
-    if (!detalhe::gQuadroEscrito)
-    {
-        UniformeDoQuadro quadro = {};
-        quadro.viewProj = detalhe::gViewProj;
-
-        // **A negacao acontece aqui**, uma vez por QUADRO agora: o desc guarda
-        // "para onde a luz viaja" (convencao do Blender) e o shader quer "de
-        // onde ela vem", que e o sinal que o `dot(N, L)` espera.
-        //
-        // `float4` e nao `vec4`: o `DATA(float4, ...)` do FSL expande, no lado
-        // C++, para o `float4` POD do ModifiedSonyMath -- so `float4x4` e
-        // remapeado (para `mat4`, `fsl_srt.h:34`). Os dois existem e nao se
-        // convertem.
-        const vec3  viaja = vec3(detalhe::gLuz.direction[0], detalhe::gLuz.direction[1], detalhe::gLuz.direction[2]);
-        const float comprimento = length(viaja);
-        const vec3  vem = (comprimento > 1e-6f) ? (-viaja / comprimento) : vec3(0.0f, 1.0f, 0.0f);
-
-        quadro.luzDirecao = float4(vem.getX(), vem.getY(), vem.getZ(), 0.0f); // w nao usado
-        quadro.luzCor =
-            float4(detalhe::gLuz.color[0], detalhe::gLuz.color[1], detalhe::gLuz.color[2], detalhe::gLuz.intensity);
-        quadro.ambiente = float4(detalhe::gAmbiente.color[0], detalhe::gAmbiente.color[1],
-                                 detalhe::gAmbiente.color[2], detalhe::gAmbiente.intensity);
-        // `x != 0` LIGA a conferencia. O sentido inverteu em relacao ao
-        // `albedo.w` da 0.22.1, onde zero ligava -- e esta escrito nos dois
-        // lados.
-        quadro.modoDeConferencia = float4(detalhe::gModo.usarMaterial ? 0.0f : 1.0f, 0.0f, 0.0f, 0.0f);
-
-        detalhe::escreverCb(detalhe::gCbDoQuadro[detalhe::gFrameIndex], quadro);
-        detalhe::gQuadroEscrito = true;
-    }
-
     // ---- o objeto ----
     UniformeDoObjeto objeto = {};
     objeto.modelo = model;
@@ -1183,18 +1417,17 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
     // cadencias que a task 18 desfez.
     const uint32_t slotDoMaterial = temMaterial ? (TabelaDeRecursos::vagaDe(material) + 1u) : 0u;
 
-    Geometry* g = detalhe::gMalhas[vaga];
-    cmdBindPipeline(detalhe::gCmd, detalhe::gPipelines[variante]);
-    cmdBindDescriptorSet(detalhe::gCmd, detalhe::gFrameIndex, detalhe::gConjuntoDoQuadro);
-
-    // Trocar o material de um objeto e trocar este indice -- **a geometria nao
-    // volta a passar**, que e o criterio 4 da task 12.
-    cmdBindDescriptorSet(detalhe::gCmd, slotDoMaterial, detalhe::gConjuntoDeMaterial);
-    cmdBindDescriptorSet(detalhe::gCmd, trecho, detalhe::gConjuntoDoObjeto);
-
-    cmdBindVertexBuffer(detalhe::gCmd, 1, &g->pVertexBuffers[0], g->mVertexStrides, NULL);
-    cmdBindIndexBuffer(detalhe::gCmd, g->pIndexBuffer, g->mIndexType, 0);
-    cmdDrawIndexed(detalhe::gCmd, g->mIndexCount, 0, 0);
+    detalhe::Pedido pedido = {};
+    pedido.malha = vaga;
+    pedido.objeto = trecho;
+    pedido.material = slotDoMaterial;
+    pedido.variante = variante;
+    const vec3 origem = model.getTranslation();
+    pedido.origem[0] = origem.getX();
+    pedido.origem[1] = origem.getY();
+    pedido.origem[2] = origem.getZ();
+    const bool transparente = temMaterial && detalhe::gMaterialTransparente[TabelaDeRecursos::vagaDe(material)];
+    (transparente ? detalhe::gTransparentesDoQuadro : detalhe::gOpacosDoQuadro).push_back(pedido);
 
     ++detalhe::gCurrent.draws;
 }
@@ -1231,6 +1464,28 @@ inline void drawSkinned(const Handle h, const mat4& model, const mat4* juntas, c
         detalhe::gSkinInvalidoLogado = true;
     }
     detalhe::desenhar(h, model, material, juntas, quantasJuntas);
+}
+
+/// Um circulo macio virado para a camera (task 26). **EXPERIMENTAL.** Exige
+/// `mesh.maxBillboards` na desc. Uma parede na frente esconde; nao faz sombra.
+inline void drawBillboard(const Billboard& b)
+{
+    if (!detalhe::gEnabled || detalhe::gCmd == NULL)
+    {
+        return;
+    }
+    if (detalhe::gFilaExecutada || !forgebillboard::enfileirar(b))
+    {
+        if (!detalhe::gBillboardEstouradoLogado)
+        {
+            LOGF(eWARNING, "[forgemesh] billboard dropado: passou de maxBillboards (%u), ou veio depois do HUD",
+                 detalhe::gDesc.maxBillboards);
+            detalhe::gBillboardEstouradoLogado = true;
+        }
+        ++detalhe::gCurrent.dropped;
+        return;
+    }
+    ++detalhe::gCurrent.billboards;
 }
 
 inline Stats lastFrameStats()

@@ -48,6 +48,9 @@ STRUCT(UniformeDoQuadro)
     // imagem plausivel e errada.
     DATA(float4x4, viewProj, None);
 
+    // Mundo -> mapa de sombra (task 24). E a camera da LUZ.
+    DATA(float4x4, luzViewProj, None);
+
     // A luz DIRECIONAL.
     //
     // `xyz` = a direcao **de onde a luz VEM** (unitaria, em espaco de mundo).
@@ -70,6 +73,10 @@ STRUCT(UniformeDoQuadro)
     //
     // (Ele devia ser variante de pipeline, e nao um ramo -- task 19.)
     DATA(float4, modoDeConferencia, None);
+
+    // `x` = o lado do mapa de sombra em pontos; **zero desliga a sombra**.
+    // `y` = o tamanho de um ponto do mapa, no mundo.
+    DATA(float4, sombra, None);
 };
 
 // -----------------------------------------------------------------------------
@@ -84,6 +91,8 @@ STRUCT(UniformeDoMaterial)
     // Ele morava no buffer POR DESENHO ate a 0.22.1: dois objetos com o mesmo
     // material reescreviam o mesmo numero duas vezes, e "material" nao era uma
     // unidade que se pudesse ligar de uma vez.
+    //
+    // `a` e a OPACIDADE (task 25). Em 1 o corpo e opaco, e o alfa do mapa nao conta.
     DATA(float4, baseColor, None);
 };
 
@@ -129,6 +138,10 @@ BEGIN_SRT_NO_AB(MeshSrtData)
         DECL_CBUFFER(PerBatch, CBUFFER(UniformeDoMaterial), gMaterial)
         DECL_TEXTURE(PerBatch, Tex2D(float4), gMapaDeCor)
         DECL_TEXTURE(PerBatch, Tex2D(float4), gMapaDeNormal)
+        // O mapa de sombra e do QUADRO, e mora aqui porque o PerFrame tambem e
+        // ligado no passe que o DESENHA: uma textura nao pode estar ligada para
+        // leitura enquanto e o alvo.
+        DECL_TEXTURE(PerBatch, Tex2D(float), gMapaDeSombra)
     END_SRT_SET(PerBatch)
 
     BEGIN_SRT_SET(PerDraw)

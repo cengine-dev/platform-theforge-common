@@ -1,0 +1,19 @@
+// Um circulo macio. A cor chega PRE-MULTIPLICADA pela opacidade: com o alfa em
+// zero o mesmo blend soma luz, e com o alfa cheio ele cobre o que esta atras.
+
+#include "mesh.srt.h"
+
+STRUCT(PSInput)
+{
+    DATA(float4, Position, SV_Position);
+    DATA(float2, UV, TEXCOORD0);
+    DATA(float4, Color, COLOR);
+};
+
+ROOT_SIGNATURE(DefaultRootSignature)
+float4 PS_MAIN(PSInput In)
+{
+    INIT_MAIN;
+    float forma = saturate(1.0f - dot(In.UV, In.UV)); // 1 no meio, 0 na borda
+    RETURN(In.Color * (forma * forma));
+}

@@ -141,6 +141,11 @@ struct Target
 /// ecossistema ja usa (mundo primeiro, HUD depois).
 void enterOverlay();
 
+/// Volta a ligar os alvos da cena (cor e profundidade), **sem limpar**. Para o
+/// modulo que desviou o desenho para um alvo proprio no meio do quadro, como o
+/// mapa de sombra do `forgemesh`.
+void returnToScene();
+
 /// true depois que o quadro trocou para o passe de overlay.
 [[nodiscard]] bool inOverlay();
 
@@ -180,6 +185,10 @@ inline RenderTarget* gColor = NULL;
 inline RenderTarget* gDepth = NULL;
 inline bool          gInOverlay = false;
 
+// Chamada antes de o passe da cena fechar. O `forgemesh` enfileira os desenhos e
+// os executa aqui: e o ultimo momento em que ainda ha profundidade.
+inline void (*gBeforeOverlay)() = NULL;
+
 } // namespace detalhe
 
 inline Renderer* renderer() { return detalhe::gRenderer; }
@@ -218,6 +227,10 @@ inline void enterOverlay()
     {
         return;
     }
+    if (detalhe::gBeforeOverlay)
+    {
+        detalhe::gBeforeOverlay();
+    }
     detalhe::gInOverlay = true;
 
     BindRenderTargetsDesc bind = {};
@@ -229,6 +242,17 @@ inline void enterOverlay()
 
     // Viewport e scissor se perdem no rebind -- sem estas duas linhas o overlay
     // desenha num retangulo indefinido, que costuma sair como "o texto sumiu".
+    cmdSetViewport(detalhe::gCmd, 0.0f, 0.0f, (float)detalhe::gTarget.width, (float)detalhe::gTarget.height, 0.0f, 1.0f);
+    cmdSetScissor(detalhe::gCmd, 0, 0, detalhe::gTarget.width, detalhe::gTarget.height);
+}
+
+inline void returnToScene()
+{
+    BindRenderTargetsDesc bind = {};
+    bind.mRenderTargetCount = 1;
+    bind.mRenderTargets[0] = { detalhe::gColor, LOAD_ACTION_LOAD };
+    bind.mDepthStencil = { detalhe::gDepth, detalhe::gDepth ? LOAD_ACTION_LOAD : LOAD_ACTION_DONTCARE };
+    cmdBindRenderTargets(detalhe::gCmd, &bind);
     cmdSetViewport(detalhe::gCmd, 0.0f, 0.0f, (float)detalhe::gTarget.width, (float)detalhe::gTarget.height, 0.0f, 1.0f);
     cmdSetScissor(detalhe::gCmd, 0, 0, detalhe::gTarget.width, detalhe::gTarget.height);
 }

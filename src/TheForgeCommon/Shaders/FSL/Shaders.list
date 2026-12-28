@@ -30,6 +30,22 @@
 #include "mesh_skin.vert.fsl"
 #end
 
+#vert mesh_sombra.vert
+#include "mesh_sombra.vert.fsl"
+#end
+
+#vert mesh_skin_sombra.vert
+#include "mesh_skin_sombra.vert.fsl"
+#end
+
+#vert billboard.vert
+#include "billboard.vert.fsl"
+#end
+
+#frag billboard.frag
+#include "billboard.frag.fsl"
+#end
+
 #frag mesh.frag
 #include "mesh.frag.fsl"
 #end
