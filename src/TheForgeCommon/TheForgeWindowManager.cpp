@@ -627,6 +627,9 @@ void TheForgeWindowManager::update()
     BindRenderTargetsDesc bindRenderTargets = {};
     bindRenderTargets.mRenderTargetCount = 1;
     bindRenderTargets.mRenderTargets[0] = { pRenderTarget, LOAD_ACTION_CLEAR };
+    // Sem pedido, vale a cor com que o swapchain foi criado (a da desc).
+    bindRenderTargets.mRenderTargets[0].mOverrideClearValue =
+        forgeframe::takeClearColor(bindRenderTargets.mRenderTargets[0].mClearValue) ? 1 : 0;
     // Sem depth ligado isto e `{ NULL, LOAD_ACTION_DONTCARE }`, exatamente como
     // antes da task 10 — os jogos 2D nao mudam um byte.
     bindRenderTargets.mDepthStencil = { pDepthBuffer, pDepthBuffer ? LOAD_ACTION_CLEAR : LOAD_ACTION_DONTCARE };

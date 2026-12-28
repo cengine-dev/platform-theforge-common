@@ -115,6 +115,12 @@ struct Target
 /// Quantos quadros em voo o casco mantem. Valido depois do `init()`.
 [[nodiscard]] uint32_t frameCount();
 
+/// A cor de fundo do PROXIMO quadro: o deste ja foi limpo quando a cena desenha.
+///
+/// **Vale para um quadro so.** Quem nao pede volta a `clearColor` da desc, e assim a
+/// cor de uma cena nao sobra na seguinte. Peca a cada quadro, junto com a luz.
+void setClearColor(float r, float g, float b);
+
 // --- o passe de OVERLAY (task 10) ---
 
 /// Fecha o passe 3D e abre o passe de overlay: **cor sem profundidade**,
@@ -164,6 +170,9 @@ void beginFrame(Cmd* cmd, const Target& target, uint32_t frameIndex, RenderTarge
 /// Fecha o quadro: `cmd()` volta a ser NULL.
 void endFrame();
 
+/// Entrega a cor pedida e a esquece. False se ninguem pediu.
+bool takeClearColor(ClearValue& cor);
+
 /// Esquece o renderer (teardown do casco).
 void unpublish();
 
@@ -184,6 +193,9 @@ inline uint32_t            gFrameIndex = 0;
 inline RenderTarget* gColor = NULL;
 inline RenderTarget* gDepth = NULL;
 inline bool          gInOverlay = false;
+
+inline ClearValue gCorDeFundo = {};
+inline bool       gTemCorDeFundo = false;
 
 // Chamada antes de o passe da cena fechar. O `forgemesh` enfileira os desenhos e
 // os executa aqui: e o ultimo momento em que ainda ha profundidade.
@@ -215,6 +227,23 @@ inline void beginFrame(Cmd* cmd, const Target& target, const uint32_t frameIndex
     detalhe::gColor = color;
     detalhe::gDepth = depth;
     detalhe::gInOverlay = false;
+}
+
+inline void setClearColor(const float r, const float g, const float b)
+{
+    detalhe::gCorDeFundo = { { r, g, b, 1.0f } };
+    detalhe::gTemCorDeFundo = true;
+}
+
+inline bool takeClearColor(ClearValue& cor)
+{
+    if (!detalhe::gTemCorDeFundo)
+    {
+        return false;
+    }
+    cor = detalhe::gCorDeFundo;
+    detalhe::gTemCorDeFundo = false;
+    return true;
 }
 
 inline bool inOverlay() { return detalhe::gInOverlay; }
@@ -276,6 +305,7 @@ inline void unpublish()
     detalhe::gDepth = NULL;
     detalhe::gInOverlay = false;
     detalhe::gRenderer = NULL;
+    detalhe::gTemCorDeFundo = false;
     detalhe::gFrameCount = 0;
     detalhe::gTarget = {};
 }
