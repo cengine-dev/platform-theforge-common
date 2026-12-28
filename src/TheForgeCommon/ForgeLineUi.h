@@ -129,6 +129,10 @@ void drawTriangle(Point a, Point b, Point c, uint32_t colorAbgr);
 // `vigil` quando as normais por vertice do proprio arquivo passaram a ser lidas.
 void drawTriangle(Point a, Point b, Point c, uint32_t colorA, uint32_t colorB, uint32_t colorC);
 
+/// Um retangulo cheio, do canto superior esquerdo, em pixels: a barra de vida, a faixa
+/// atras de um texto. Sao dois triangulos, no mesmo lote deles.
+void drawRect(Point corner, float width, float height, uint32_t colorAbgr);
+
 Stats lastFrameStats();
 
 } // namespace forgeline

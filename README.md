@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.31.2)
+## Conteudo (0.32.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,15 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.32.0
+
+- **`forgeline::drawRect`**: um retangulo cheio, para barras e faixas.
+- **O `forgeline` e o `forgesprite` usam a mesma peca por baixo** (`ForgeLote.h`, task
+  30). Nenhum nome ou assinatura publica muda. O texto dos avisos no log muda um pouco.
+- **Corrigido:** um atlas que nao existe derrubava o jogo. Agora os sprites se desligam,
+  com erro no log, e `Stats::spriteCapacity` fica em zero.
+- **Corrigido:** o tamanho do atlas era lido antes de a carga terminar.
 
 ### Novo na 0.31.2
 

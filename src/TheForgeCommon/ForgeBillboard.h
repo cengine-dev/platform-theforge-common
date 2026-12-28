@@ -8,6 +8,11 @@
 //
 // Um lote so por quadro, montado na CPU. A cor vai pre-multiplicada, e por isso
 // faisca (soma luz) e poeira (cobre) saem no MESMO desenho, em ordem.
+//
+// **Parecido com o `ForgeLote.h`, e nao o usa de proposito.** La os vertices saem na
+// ordem em que foram pedidos, varias vezes por quadro, por cima da cena. Aqui se
+// guardam os pedidos, ordena-se por profundidade e desenha-se uma vez, DENTRO da cena.
+// Um conserto no teto ou nos avisos de um nao se aplica ao outro.
 
 #include <algorithm>
 #include <cmath>

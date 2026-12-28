@@ -1,13 +1,10 @@
 #include "ForgeSpriteUi.h"
 
-#include "ForgeFrame.h"
+#include "ForgeLote.h"
 
-#include <cstring>
 #include <string>
-#include <vector>
 
-#include "Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
-#include "Common_3/Utilities/Interfaces/ILog.h"
+#include "Common_3/Utilities/Interfaces/IFileSystem.h"
 
 // fsl + SRT do sprite (mesmo header dos .fsl — ver Shaders/FSL/sprite.srt.h)
 #include "Common_3/Graphics/FSL/defaults.h"
@@ -27,40 +24,51 @@ struct SpriteVertex
 
 constexpr uint32_t kVertsPerSprite = 6;
 
-bool        gEnabled = false; // desc.atlasPath nulo => tudo no-op
+bool        gEnabled = false; // desc.atlasPath nulo, ou sem o arquivo => tudo no-op
 std::string gAtlasPath;
-uint32_t    gMaxSprites = 0;
-uint32_t    gMaxVerts = 0;
 
 Renderer*      gRenderer = NULL;
 Texture*       gAtlasTexture = NULL;
 Sampler*       gSampler = NULL;
 Shader*        gShader = NULL;
 Pipeline*      gPipeline = NULL;
-Buffer*        gVertexBuffer = NULL; // gMaxVerts * frameCount, CPU_TO_GPU
 DescriptorSet* gDescriptorSet = NULL;
 
-uint32_t gFrameCount = 0;
-
-// estado do quadro corrente
-Cmd*     gCmd = NULL;
-float    gWidth = 0.0f;
-float    gHeight = 0.0f;
-uint32_t gFrameIndex = 0;
-uint32_t gBaseVertex = 0;   // inicio do trecho deste frame no vertex buffer
-uint32_t gFlushedVerts = 0; // ja desenhados neste quadro (cursor)
-uint32_t gPendingVerts = 0; // acumulados aguardando flush
-bool     gOverflowLogged = false;
-bool     gForaDoQuadroLogado = false;
+forgelote::Lote<SpriteVertex> gLote;
 
 forgesprite::Stats gCurrent = {};
 forgesprite::Stats gLastFrame = {};
 
-// staging na CPU: drawSprite escreve aqui; flush copia para o trecho do VB
-std::vector<SpriteVertex> gStaging;
-
 float gAtlasW = 1.0f;
 float gAtlasH = 1.0f;
+
+/// NULL, com log, quando nao ha arquivo ou ele nao e uma textura.
+Texture* carregarAtlas(const char* caminho)
+{
+    // Conferir antes de pedir: em Debug, o loader do The-Forge para num ASSERT
+    // quando o arquivo nao existe.
+    FileStream arquivo = {};
+    if (!fsOpenStreamFromPath(RD_TEXTURES, caminho, FM_READ, &arquivo))
+    {
+        LOGF(eERROR, "[forgesprite] atlas '%s' nao encontrado em RD_TEXTURES - os sprites ficam desligados", caminho);
+        return NULL;
+    }
+    fsCloseStream(&arquivo);
+
+    Texture*        textura = NULL;
+    TextureLoadDesc desc = {};
+    desc.pFileName = caminho;
+    desc.ppTexture = &textura;
+    addResource(&desc, NULL);
+    // Quem carrega e outra thread: sem esperar, o tamanho seria lido de um ponteiro
+    // que ainda pode estar nulo.
+    waitForAllResourceLoads();
+    if (textura == NULL)
+    {
+        LOGF(eERROR, "[forgesprite] atlas '%s' nao carregou - os sprites ficam desligados", caminho);
+    }
+    return textura;
+}
 
 } // namespace
 
@@ -74,17 +82,17 @@ void init(Renderer* renderer, const SpriteBatcherDesc& desc)
         return;
     }
 
-    gRenderer = renderer;
     gAtlasPath = desc.atlasPath;
-    gMaxSprites = desc.maxSprites;
-    gMaxVerts = gMaxSprites * kVertsPerSprite;
-    gFrameCount = desc.frameCount;
-    gStaging.resize(gMaxVerts);
-
-    TextureLoadDesc atlasDesc = {};
-    atlasDesc.pFileName = gAtlasPath.c_str();
-    atlasDesc.ppTexture = &gAtlasTexture;
-    addResource(&atlasDesc, NULL);
+    gAtlasTexture = carregarAtlas(gAtlasPath.c_str());
+    if (gAtlasTexture == NULL)
+    {
+        gEnabled = false;
+        return;
+    }
+    gRenderer = renderer;
+    // dimensoes reais do atlas para converter regioes px -> UV
+    gAtlasW = (float)gAtlasTexture->mWidth;
+    gAtlasH = (float)gAtlasTexture->mHeight;
 
     SamplerDesc samplerDesc = { FILTER_NEAREST,
                                 FILTER_NEAREST,
@@ -94,19 +102,7 @@ void init(Renderer* renderer, const SpriteBatcherDesc& desc)
                                 ADDRESS_MODE_CLAMP_TO_EDGE };
     addSampler(gRenderer, &samplerDesc, &gSampler);
 
-    // Um unico buffer com um trecho por frame in flight, persistentemente
-    // mapeado (receita do UI middleware): escrever no trecho do frame N e
-    // seguro porque a fence do cmd ring garante que a GPU ja consumiu o
-    // trecho ha frameCount quadros — o bug classico deste degrau e escrever
-    // no trecho que a GPU ainda le.
-    BufferLoadDesc vbDesc = {};
-    vbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
-    vbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-    vbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-    vbDesc.mDesc.mSize = (uint64_t)gMaxVerts * gFrameCount * sizeof(SpriteVertex);
-    vbDesc.mDesc.pName = "Sprite Batcher Vertex Buffer";
-    vbDesc.ppBuffer = &gVertexBuffer;
-    addResource(&vbDesc, NULL);
+    gLote.iniciar("forgesprite", desc.maxSprites * kVertsPerSprite, desc.frameCount);
 }
 
 void exit()
@@ -115,8 +111,9 @@ void exit()
     {
         return;
     }
-    removeResource(gVertexBuffer);
+    gLote.sair();
     removeResource(gAtlasTexture);
+    gAtlasTexture = NULL;
     removeSampler(gRenderer, gSampler);
     gRenderer = NULL;
     gEnabled = false;
@@ -162,38 +159,10 @@ void load(const ReloadDesc* reloadDesc, TinyImageFormat colorFormat, SampleCount
         vertexLayout.mAttribs[2].mLocation = 2;
         vertexLayout.mAttribs[2].mOffset = sizeof(float2) * 2;
 
-        RasterizerStateDesc rasterizerStateDesc = {};
-        rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
-
-        // alpha blending straight (receita FontSystem/UI)
-        BlendStateDesc blendStateDesc = {};
-        blendStateDesc.mSrcFactors[0] = BC_SRC_ALPHA;
-        blendStateDesc.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-        blendStateDesc.mSrcAlphaFactors[0] = BC_SRC_ALPHA;
-        blendStateDesc.mDstAlphaFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-        blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
-        blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
-        blendStateDesc.mIndependentBlend = false;
-
         PipelineDesc desc = {};
-        desc.mType = PIPELINE_TYPE_GRAPHICS;
         PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(SpriteSrtData, Persistent), NULL, NULL, NULL);
-        GraphicsPipelineDesc& pipelineSettings = desc.mGraphicsDesc;
-        pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        pipelineSettings.mRenderTargetCount = 1;
-        pipelineSettings.pDepthState = NULL; // 2D: camadas = ordem de draw
-        pipelineSettings.pBlendState = &blendStateDesc;
-        pipelineSettings.pColorFormats = &colorFormat;
-        pipelineSettings.mSampleCount = sampleCount;
-        pipelineSettings.mSampleQuality = sampleQuality;
-        pipelineSettings.pShaderProgram = gShader;
-        pipelineSettings.pVertexLayout = &vertexLayout;
-        pipelineSettings.pRasterizerState = &rasterizerStateDesc;
-        addPipeline(gRenderer, &desc, &gPipeline);
-
-        // dimensoes reais do atlas para converter regioes px -> UV
-        gAtlasW = (float)gAtlasTexture->mWidth;
-        gAtlasH = (float)gAtlasTexture->mHeight;
+        forgelote::criarPipeline(gRenderer, desc, gShader, vertexLayout, PRIMITIVE_TOPO_TRI_LIST, colorFormat,
+                                 sampleCount, sampleQuality, &gPipeline);
     }
 
     // escreve textura+sampler no set (apos os adds, como no 01_Transformations)
@@ -212,24 +181,13 @@ void unload(const ReloadDesc* reloadDesc)
         return;
     }
 
-    // Zerar depois de remover: dois `unload` seguidos passavam o mesmo ponteiro
-    // duas vezes. O `forgemesh` ja fazia assim; este e o `forgeline` nao.
     if (reloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
     {
-        if (gPipeline)
-        {
-            removePipeline(gRenderer, gPipeline);
-            gPipeline = NULL;
-        }
+        forgelote::soltar(gRenderer, gPipeline);
     }
-
     if (reloadDesc->mType & RELOAD_TYPE_SHADER)
     {
-        if (gShader)
-        {
-            removeShader(gRenderer, gShader);
-            gShader = NULL;
-        }
+        forgelote::soltar(gRenderer, gShader);
         if (gDescriptorSet)
         {
             removeDescriptorSet(gRenderer, gDescriptorSet);
@@ -245,21 +203,10 @@ void begin(Cmd* cmd, const float width, const float height, const uint32_t frame
         return;
     }
 
-    gCmd = cmd;
-    gWidth = width;
-    gHeight = height;
-    gFrameIndex = frameIndex;
-    gBaseVertex = frameIndex * gMaxVerts;
-    gFlushedVerts = 0;
-    gPendingVerts = 0;
-    // **O `gOverflowLogged` NAO e resetado aqui.** Ele era, e isso fazia o aviso
-    // sair uma vez por QUADRO -- 60 linhas por segundo no arquivo de log,
-    // exatamente quando o jogo ja esta em apuros. Quem responde "esta
-    // acontecendo AGORA?" e o `Stats::dropped`, que e por quadro; o log so
-    // precisa dizer "aconteceu". Mesma politica do `forgemesh`.
-
     gLastFrame = gCurrent;
+    gLastFrame.dropped = gLote.descartes();
     gCurrent = {};
+    gLote.abrir(cmd, width, height, frameIndex);
 }
 
 void drawSprite(const SpriteRegion& region, const float x, const float y, const float scale, const uint32_t colorAbgr)
@@ -275,43 +222,22 @@ void drawSpriteRect(const SpriteRegion& region, const float x, const float y, co
         return;
     }
 
-    // **Fora do quadro, e a divisao por zero que vem junto.** Antes do primeiro
-    // `begin()` o `gWidth`/`gHeight` valem 0.0f, e as quatro contas de NDC
-    // abaixo emitiam `inf`/`NaN` direto para o vertex buffer -- sem erro, sem
-    // log, e com o sprite sumindo da tela por um motivo que nao aparece em lugar
-    // nenhum. Mesma guarda que o `flush()` deste arquivo ja fazia.
-    if (gCmd == NULL || gWidth <= 0.0f || gHeight <= 0.0f)
+    SpriteVertex* v = gLote.reservar(kVertsPerSprite);
+    if (v == NULL)
     {
-        if (!gForaDoQuadroLogado)
-        {
-            LOGF(eWARNING, "[forgesprite] drawSprite fora do quadro - desenhe no draw() da cena, nao na carga");
-            gForaDoQuadroLogado = true;
-        }
         return;
     }
 
-    if (gFlushedVerts + gPendingVerts + kVertsPerSprite > gMaxVerts)
-    {
-        if (!gOverflowLogged)
-        {
-            LOGF(eWARNING, "[forgesprite] lote cheio (%u sprites) — sprite dropado", gMaxSprites);
-            gOverflowLogged = true;
-        }
-        ++gCurrent.dropped;
-        return;
-    }
-
-    const float x0 = x / gWidth * 2.0f - 1.0f;
-    const float x1 = (x + w) / gWidth * 2.0f - 1.0f;
-    const float y0 = 1.0f - y / gHeight * 2.0f;
-    const float y1 = 1.0f - (y + h) / gHeight * 2.0f;
+    const float2 p0 = gLote.paraNdc(x, y);
+    const float2 p1 = gLote.paraNdc(x + w, y + h);
+    const float  x0 = p0.x, y0 = p0.y;
+    const float  x1 = p1.x, y1 = p1.y;
 
     const float u0 = region.x / gAtlasW;
     const float u1 = (region.x + region.w) / gAtlasW;
     const float v0 = region.y / gAtlasH;
     const float v1 = (region.y + region.h) / gAtlasH;
 
-    SpriteVertex* v = &gStaging[gFlushedVerts + gPendingVerts];
     v[0] = { { x0, y0 }, { u0, v0 }, colorAbgr };
     v[1] = { { x1, y0 }, { u1, v0 }, colorAbgr };
     v[2] = { { x1, y1 }, { u1, v1 }, colorAbgr };
@@ -319,48 +245,23 @@ void drawSpriteRect(const SpriteRegion& region, const float x, const float y, co
     v[4] = { { x1, y1 }, { u1, v1 }, colorAbgr };
     v[5] = { { x0, y1 }, { u0, v1 }, colorAbgr };
 
-    gPendingVerts += kVertsPerSprite;
     ++gCurrent.sprites;
 }
 
 void flush()
 {
-    if (!gEnabled || gPendingVerts == 0 || gCmd == NULL)
+    if (gEnabled && gLote.desenhar(gPipeline, gDescriptorSet))
     {
-        return;
+        ++gCurrent.drawCalls;
     }
-
-    // Ponte 2D = OVERLAY. Com profundidade ligada, este e o ponto em que o quadro
-    // troca para o passe sem depth (ver `forgeframe::enterOverlay`). Sem
-    // profundidade, e uma comparacao e volta.
-    forgeframe::enterOverlay();
-
-    // copia so o lote pendente para o trecho deste frame, a partir do cursor
-    BufferUpdateDesc update = { gVertexBuffer, (uint64_t)(gBaseVertex + gFlushedVerts) * sizeof(SpriteVertex),
-                                (uint64_t)gPendingVerts * sizeof(SpriteVertex) };
-    beginUpdateResource(&update);
-    memcpy(update.pMappedData, &gStaging[gFlushedVerts], gPendingVerts * sizeof(SpriteVertex));
-    endUpdateResource(&update);
-
-    const uint32_t stride = sizeof(SpriteVertex);
-    cmdBindPipeline(gCmd, gPipeline);
-    cmdBindDescriptorSet(gCmd, 0, gDescriptorSet);
-    cmdBindVertexBuffer(gCmd, 1, &gVertexBuffer, &stride, NULL);
-    cmdDraw(gCmd, gPendingVerts, gBaseVertex + gFlushedVerts);
-
-    gFlushedVerts += gPendingVerts;
-    gPendingVerts = 0;
-    ++gCurrent.drawCalls;
 }
 
 Stats lastFrameStats()
 {
-    // O teto e respondido na LEITURA, e nao acumulado por quadro: ele nao muda
-    // durante a vida do batcher, e assim o primeiro quadro (que ainda nao teve
-    // um `begin` anterior) ja devolve um teto valido em vez de zero. Mesma
-    // escolha do forgeline e do forgemesh.
+    // O teto e respondido na LEITURA: ver o `forgeline`. **Zero diz que os sprites
+    // estao desligados**, por escolha ou por falta do atlas.
     Stats stats = gLastFrame;
-    stats.spriteCapacity = gMaxSprites;
+    stats.spriteCapacity = gLote.teto() / kVertsPerSprite;
     return stats;
 }
 

@@ -38,7 +38,8 @@ struct SpriteBatcherDesc
 {
     // Caminho da textura de atlas no resource loader (ex.: "atlas.dds").
     // nullptr DESLIGA o batcher: todas as funcoes viram no-op (jogo so de
-    // texto nao paga pelo pipeline de sprites).
+    // texto nao paga pelo pipeline de sprites). Um atlas que nao carrega faz o
+    // mesmo, com erro no log, e `Stats::spriteCapacity` fica em zero.
     const char* atlasPath = nullptr;
 
     // Capacidade do lote por quadro; estourou, dropa o sprite e loga uma vez.
@@ -74,8 +75,8 @@ struct Stats
 // --- ciclo de vida (chamado pelo casco da plataforma) ---
 
 // Init do app: cria textura do atlas + sampler + vertex buffer dinamico
-// (desc.frameCount trechos). Requer resource loader + root signature prontos;
-// o casco chama waitForAllResourceLoads() depois. Com desc.atlasPath nulo o
+// (desc.frameCount trechos). Requer resource loader + root signature prontos, e
+// espera o atlas carregar. Com desc.atlasPath nulo o
 // batcher fica desligado e todas as demais chamadas sao no-ops seguros.
 void init(Renderer* renderer, const SpriteBatcherDesc& desc);
 void exit();
