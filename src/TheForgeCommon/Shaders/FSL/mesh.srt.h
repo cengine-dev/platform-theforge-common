@@ -68,9 +68,12 @@ STRUCT(UniformeDoQuadro)
     // `rgb` a cor, `a` a INTENSIDADE (irradiancia, como o `energy` do Sun).
     DATA(float4, luzCor, None);
 
-    // A ambiente: `xyz` a cor, `w` a intensidade. E o que impede o lado escuro
+    // A ambiente, em `xyz`, ja com a intensidade. E o que impede o lado escuro
     // de ser preto puro -- no Blender e o World, e aqui e a mesma ideia.
     DATA(float4, ambiente, None);
+
+    // Quanto ela varia com a altura da normal (task 45): zero com uma cor so.
+    DATA(float4, ambienteVaria, None);
 
     // `x != 0` liga o modo de CONFERENCIA: a cor vira a normal do vertice, sem
     // iluminacao. Ele e do QUADRO, e nao do material -- e uma chave de cena.

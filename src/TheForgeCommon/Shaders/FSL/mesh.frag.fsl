@@ -116,7 +116,9 @@ float4 PS_MAIN(PSInput In)
 
     // **A ambiente NAO divide.** Para um ambiente uniforme de radiancia L, a
     // irradiancia e `pi * L`, e o `pi` cancela com o do BSDF.
-    float3 ambiente = gQuadro.ambiente.rgb * gQuadro.ambiente.a;
+    //
+    // Do ceu para o chao ela e uma reta na altura da normal (ver `LuzAmbiente.h`).
+    float3 ambiente = gQuadro.ambiente.rgb + gQuadro.ambienteVaria.rgb * n.y;
 
     // --- a cor base: mapa vezes fator ---
     float4 mapaDeCor = SampleTex2D(gMapaDeCor, gSamplerTrilinearWrap, In.UV);

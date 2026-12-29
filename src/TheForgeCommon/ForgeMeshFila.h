@@ -6,6 +6,7 @@
 
 #include "ForgeMeshRecursos.h"
 #include "ForgeMeshSombra.h"
+#include "LuzAmbiente.h"
 
 namespace forgemesh {
 
@@ -32,8 +33,9 @@ inline void escreverQuadro(const bool comSombra, const mat4& daLuz)
     quadro.luzDirecao = float4(vem.getX(), vem.getY(), vem.getZ(), 0.0f); // w nao usado
     quadro.luzCor =
         float4(gLuz.color[0], gLuz.color[1], gLuz.color[2], gLuz.intensity);
-    quadro.ambiente = float4(gAmbiente.color[0], gAmbiente.color[1],
-                             gAmbiente.color[2], gAmbiente.intensity);
+    const AmbienteEmReta ambiente = ambienteEmReta(gCeu, gChao);
+    quadro.ambiente = float4(ambiente.meio[0], ambiente.meio[1], ambiente.meio[2], 0.0f);
+    quadro.ambienteVaria = float4(ambiente.variacao[0], ambiente.variacao[1], ambiente.variacao[2], 0.0f);
     // `x != 0` LIGA a conferencia. O sentido inverteu em relacao ao
     // `albedo.w` da 0.22.1, onde zero ligava -- e esta escrito nos dois
     // lados.

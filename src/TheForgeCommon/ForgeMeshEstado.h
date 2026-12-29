@@ -257,7 +257,8 @@ inline bool gForaDaCenaLogado = false;
 // mesmo quadro reagem a mesma luz sem cada um carregar o seu rig (criterio 3 da
 // task 13).
 inline DirectionalLight  gLuz = {};
-inline Ambient           gAmbiente = {};
+inline Ambient           gCeu = {};
+inline Ambient           gChao = {}; // igual ao ceu em quem usa uma cor so
 inline ModoDeConferencia gModo = {};
 inline Tone              gTom = {};
 inline Halo              gHalo = {};

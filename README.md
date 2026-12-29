@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.46.0)
+## Conteudo (0.47.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,13 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.47.0
+
+A luz do ceu e a do chao (task 45, EXPERIMENTAL). Quem usa uma cor so nao muda nada.
+
+- **`forgemesh::setAmbient(ceu, chao)`**: na sombra, a face que olha para cima e a que olha para
+  baixo deixam de ter o mesmo tom.
 
 ### Novo na 0.46.0
 

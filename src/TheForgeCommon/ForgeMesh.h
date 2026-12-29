@@ -203,7 +203,22 @@ inline void setAmbient(const Ambient& ambiente)
 {
     if (detalhe::gEnabled)
     {
-        detalhe::gAmbiente = ambiente;
+        detalhe::gCeu = ambiente;
+        detalhe::gChao = ambiente;
+    }
+}
+
+/// A ambiente com duas cores: a que vem do ceu e a que volta do chao (task 45, EXPERIMENTAL). Uma
+/// face para cima recebe a do ceu, uma para baixo a do chao, e uma de pe, metade de cada.
+///
+/// E o que distingue as faces na SOMBRA, onde uma cor so deixa todas iguais. Vale ate a proxima
+/// chamada de qualquer uma das duas.
+inline void setAmbient(const Ambient& ceu, const Ambient& chao)
+{
+    if (detalhe::gEnabled)
+    {
+        detalhe::gCeu = ceu;
+        detalhe::gChao = chao;
     }
 }
 
