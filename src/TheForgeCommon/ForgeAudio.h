@@ -87,8 +87,6 @@ public:
         play(static_cast<cengine::audio::SoundId>(sound), volume, pan);
     }
 
-    // EXPERIMENTAL (task 40), daqui ate o `stopLoops`.
-
     /// Toca `id` sem parar, do comeco ao fim e de volta. Quem escreve o som cuida da emenda.
     ///
     /// `kSemLoop` sem placa de som, com id fora da tabela ou sem voz: as outras duas funcoes o
