@@ -30,6 +30,7 @@ FetchContent_MakeAvailable(cengine googletest)
 add_executable(casco_testes
     CamadasDeClipesTest.cpp
     LoteDoQuadroTest.cpp
+    PassoDoCorpoTest.cpp
     LuzesPontuaisTest.cpp
     ParticulasTest.cpp
     RelogioDoQuadroTest.cpp

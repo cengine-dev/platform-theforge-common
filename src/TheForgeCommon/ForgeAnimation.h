@@ -36,6 +36,7 @@
 #include "Common_3/Utilities/Math/MathTypes.h"
 
 #include "CamadasDeClipes.h"
+#include "PassoDoCorpo.h"
 #include "TabelaDeRecursos.h"
 
 namespace forgeanim {
@@ -67,6 +68,7 @@ struct Ator
     CamadasDeClipes   pesos;
     uint32_t          junta = kInvalido; // onde a camada comeca; sem ela, nao ha mascaras
     ClipMask          mascaras[kMaxFaixas];
+    float             torcao = 0.0f; // da camada, em volta do eixo vertical do modelo
 };
 
 inline Rig              gRigs[kMaxRigs];
@@ -134,6 +136,17 @@ inline bool amostrar(Ator& a, const float dt)
     aplicarPesos(a);
     if (a.objeto.Update(dt))
     {
+        if (a.junta != kInvalido && a.torcao != 0.0f)
+        {
+            // As matrizes ja sao as do modelo: girar cada uma por fora gira o conjunto inteiro.
+            const mat4 giro = mat4::rotationY(a.torcao);
+            ozz::animation::IterateJointsDF(
+                a.objeto.mRig->mSkeleton,
+                [&a, &giro](const int32_t junta, int32_t) {
+                    a.objeto.mJointModelMats[junta] = giro * a.objeto.mJointModelMats[junta];
+                },
+                (int32_t)a.junta);
+        }
         return true;
     }
     if (!a.falhaLogada)
@@ -161,6 +174,7 @@ inline void soltar(Ator& a)
         }
     }
     a.junta = kInvalido;
+    a.torcao = 0.0f;
     a.faixas = 0;
 }
 
@@ -359,7 +373,7 @@ inline void play(const ActorHandle h, const uint32_t faixa, const float transica
     a->pesos.irPara(faixa, transicao);
 }
 
-// EXPERIMENTAL (task 41), daqui ate o `setSpeed`: um corpo que faz duas coisas.
+// EXPERIMENTAL (tasks 41 e 42), daqui ate o `setSpeed`: um corpo que faz duas coisas.
 //
 //     forgeanim::setLayer(ator, forgeanim::findJoint(rig, "tronco")); // uma vez
 //     forgeanim::play(ator, kAndando);                                // as pernas
@@ -424,7 +438,20 @@ inline void spreadLayer(const ActorHandle h, const float quanto, const float tra
     }
 }
 
-/// O ritmo de uma faixa so: 1 e o do Blender. O passo acelera, e o golpe nao.
+/// Gira a camada em volta do eixo vertical do modelo, que passa pela origem dele; vale a partir do
+/// `update` seguinte. O corpo se desenha com o giro das pernas, e o `PassoDoCorpo` diz os dois.
+///
+/// Giro das pernas mais torcao e o giro do tronco: o que esta na mao fica onde estaria com o corpo
+/// inteiro virado para la.
+inline void twistLayer(const ActorHandle h, const float radianos)
+{
+    if (detalhe::Ator* a = detalhe::ator(h))
+    {
+        a->torcao = radianos;
+    }
+}
+
+/// O ritmo de uma faixa so: 1 e o do Blender, e negativo toca ao contrario. O passo acelera, e o golpe nao.
 inline void setSpeed(const ActorHandle h, const uint32_t faixa, const float ritmo)
 {
     detalhe::Ator* a = detalhe::ator(h);
