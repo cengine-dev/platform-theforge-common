@@ -17,6 +17,7 @@
 #include "ForgeSkeletonDesc.h"
 #include "ForgeSpriteUi.h"
 #include "ForgeUi.h"
+#include "RelogioDoQuadro.h"
 
 // A ponte 3D so existe para quem ligou `TheForgeCommon3D` (0.33.0): ela usa a
 // `cengine::math3d`, que os projetos 2D nao tem no caminho.
@@ -335,6 +336,52 @@ void pumpMessages()
     }
 }
 
+double agoraEmMs()
+{
+    static const double porMs = [] {
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        return (double)f.QuadPart / 1000.0;
+    }();
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return (double)t.QuadPart / porMs;
+}
+
+/// Quanto esta thread ja rodou de verdade.
+double processadorEmMs()
+{
+    FILETIME criada, saiu, nucleo, usuario;
+    if (!GetThreadTimes(GetCurrentThread(), &criada, &saiu, &nucleo, &usuario))
+    {
+        return 0.0;
+    }
+    const auto ms = [](const FILETIME& t) {
+        return (double)(((uint64_t)t.dwHighDateTime << 32) | t.dwLowDateTime) / 10000.0;
+    };
+    return ms(nucleo) + ms(usuario);
+}
+
+void acabou(const forgetempo::Parte parte) { forgetempo::relogio().acabou(parte, agoraEmMs()); }
+
+/// Ver `RelogioDoQuadro.h`. Com teto: numa maquina lenta, escrever no log a cada quadro
+/// seria mais um motivo de lentidao.
+void anotarSeLento(const forgetempo::Quadro& q)
+{
+    static uint32_t anotados = 0;
+    constexpr uint32_t kMaxAnotados = 100;
+    if (q.total <= forgetempo::kLento || anotados >= kMaxAnotados)
+    {
+        return;
+    }
+    ++anotados;
+    LOGF(eINFO,
+         "[wm] quadro %u lento: %.1f ms (janela %.1f, placa %.1f, jogo %.1f, envio %.1f, tela %.1f), processador %.0f ms%s%s",
+         q.numero, q.total, q.partes[0], q.partes[1], q.partes[2], q.partes[3], q.partes[4], q.processador,
+         GetForegroundWindow() == gHwnd ? "" : ", janela sem foco",
+         anotados == kMaxAnotados ? " - os proximos nao serao anotados" : "");
+}
+
 void addGameSwapChain(const int32_t width, const int32_t height)
 {
     WindowHandle handle = {};
@@ -630,8 +677,13 @@ void TheForgeWindowManager::update()
     // (o WndProc alimenta a fila E o estado segurado do forgeui), resize
     // pendente e preparo do desenho — o command buffer fica ABERTO para as
     // fases do jogo desenharem via forgeui/forgesprite.
+    if (const auto anterior = forgetempo::relogio().comecar(agoraEmMs(), processadorEmMs()))
+    {
+        anotarSeLento(*anterior);
+    }
     pumpMessages();
     applyPendingResize();
+    acabou(forgetempo::Parte::Janela);
 
     acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &gFrameImageIndex);
 
@@ -641,6 +693,7 @@ void TheForgeWindowManager::update()
     getFenceStatus(pRenderer, gFrameElem.pFence, &fenceStatus);
     if (fenceStatus == FENCE_STATUS_INCOMPLETE)
         waitForFences(pRenderer, 1, &gFrameElem.pFence);
+    acabou(forgetempo::Parte::Placa);
 
     // Antes de usar a imagem: com a placa caida, o indice dela nem e valido.
     fecharSeAPlacaCaiu(m_desc.appName);
@@ -693,6 +746,7 @@ void TheForgeWindowManager::present()
     // Fim do quadro (task 16 da cengine): a cauda dos lotes (sprites e linhas),
     // fecha o command buffer que as fases desenharam, submete e apresenta. Roda
     // inclusive no ultimo quadro.
+    acabou(forgetempo::Parte::Jogo);
     forgesprite::flush();
     forgeline::flush();
     forgemesh::end();
@@ -722,6 +776,7 @@ void TheForgeWindowManager::present()
     submitDesc.pSignalFence = gFrameElem.pFence;
     queueSubmit(pGraphicsQueue, &submitDesc);
     fecharSeAPlacaCaiu(m_desc.appName); // o `queuePresent` esperaria cinco segundos
+    acabou(forgetempo::Parte::Envio);
 
     QueuePresentDesc presentDesc = {};
     presentDesc.mIndex = (uint8_t)gFrameImageIndex;
@@ -730,6 +785,7 @@ void TheForgeWindowManager::present()
     presentDesc.ppWaitSemaphores = &gFrameElem.pSemaphore;
     presentDesc.mSubmitDone = true;
     queuePresent(pGraphicsQueue, &presentDesc);
+    acabou(forgetempo::Parte::Tela);
 
     forgeframe::endFrame(); // o `cmd()` volta a ser NULL fora do quadro
     gFrameCmd = NULL;

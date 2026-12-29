@@ -19,6 +19,10 @@
 // So um arquivo do programa pode incluir este: ele exporta os dois simbolos do Agility
 // SDK, e num segundo o link falha por simbolo repetido.
 
+#include <filesystem>
+#include <string>
+#include <system_error>
+
 #include "Common_3/OS/Interfaces/IOperatingSystem.h" // UINT
 #include "Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "Common_3/Utilities/Interfaces/ILog.h"
@@ -39,10 +43,33 @@ extern "C"
     __declspec(dllexport) extern const char* D3D12SDKPath = "";
 }
 
+/// O The-Forge apaga o registro ao abrir, e o de uma partida que travou sumia na seguinte.
+/// Guarda os cinco anteriores ao lado do executavel: `<nome>.1.log` e o mais novo.
+///
+/// Sem erro: ainda nao ha log onde escrever, e perder um registro velho nao impede de jogar.
+inline void guardarRegistros(const char* nome)
+{
+    wchar_t exe[MAX_PATH] = {};
+    if (const DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH); n == 0 || n == MAX_PATH)
+    {
+        return;
+    }
+    const std::filesystem::path pasta = std::filesystem::path(exe).parent_path();
+    const auto arquivo = [&](const int i) {
+        return pasta / (std::string(nome) + (i == 0 ? "" : "." + std::to_string(i)) + ".log");
+    };
+    for (int i = 4; i >= 0; --i)
+    {
+        std::error_code ignorado;
+        std::filesystem::rename(arquivo(i), arquivo(i + 1), ignorado); // por cima do que houver
+    }
+}
+
 class SubsistemasDoForge
 {
 public:
-    /// O log cai ao lado do executavel, com este nome.
+    /// O log cai ao lado do executavel, com este nome. Os anteriores ficam: ver
+    /// `guardarRegistros`.
     explicit SubsistemasDoForge(const char* nome): m_memoria(initMemAlloc(nome))
     {
         if (m_memoria)
@@ -53,6 +80,7 @@ public:
         }
         if (m_arquivos)
         {
+            guardarRegistros(nome);
             initLog(nome, DEFAULT_LOG_LEVEL);
         }
     }

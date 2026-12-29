@@ -31,6 +31,7 @@ add_executable(casco_testes
     LoteDoQuadroTest.cpp
     LuzesPontuaisTest.cpp
     ParticulasTest.cpp
+    RelogioDoQuadroTest.cpp
     SombraDirecionalTest.cpp
     TabelaDeRecursosTest.cpp
     TransicaoDeClipesTest.cpp
