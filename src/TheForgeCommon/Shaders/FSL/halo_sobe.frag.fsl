@@ -1,0 +1,27 @@
+// De um degrau do halo para o anterior, com o dobro do tamanho (task 44). A mistura e a do
+// pipeline: o alfa diz quanto deste, mais largo, fica por cima do que ja estava la.
+
+#include "halo.srt.h"
+
+STRUCT(PSInput)
+{
+    DATA(float4, Position, SV_Position);
+    DATA(float2, UV, TEXCOORD0);
+};
+
+ROOT_SIGNATURE(DefaultRootSignature)
+float4 PS_MAIN(PSInput In)
+{
+    INIT_MAIN;
+    float2 ponto = float2(1.0f, 1.0f) / float2(GetDimensions(gFonte, NO_SAMPLER));
+    float3 soma = float3(0.0f, 0.0f, 0.0f);
+    for (int y = -1; y <= 1; ++y)
+    {
+        for (int x = -1; x <= 1; ++x)
+        {
+            float peso = (x == 0 ? 2.0f : 1.0f) * (y == 0 ? 2.0f : 1.0f);
+            soma += SampleLvlTex2D(gFonte, gSamplerBilinearClamp, In.UV + float2(x, y) * ponto, 0).rgb * peso;
+        }
+    }
+    RETURN(float4(soma / 16.0f, gAjusteDoHalo.ajuste.z));
+}

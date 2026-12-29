@@ -95,6 +95,17 @@ inline void liberarConstantBuffers(Buffer**& buffers, const uint32_t quantos)
     buffers = NULL;
 }
 
+/// Muda o uso de uma imagem. O `atual` e de quem a guarda; nada a fazer se ja esta assim.
+inline void levarPara(RenderTarget* imagem, ResourceState& atual, const ResourceState estado)
+{
+    if (imagem != NULL && atual != estado)
+    {
+        RenderTargetBarrier barreira = { imagem, atual, estado };
+        cmdResourceBarrier(gCmd, 0, NULL, 0, NULL, 1, &barreira);
+        atual = estado;
+    }
+}
+
 /// Escreve uma struct no constant buffer dado.
 template <typename T>
 inline void escreverCb(Buffer* destino, const T& dado)

@@ -70,12 +70,14 @@ TEST(RelogioDoQuadroTest, AoTirarOQuadroEmAndamentoNaoConta)
 TEST(RelogioDoQuadroTest, OResumoTrazQuantoAPlacaDesenhou)
 {
     RelogioDoQuadro r;
-    r.desenhou({ .quadro = 4.0, .tela = 0.5 });
-    r.desenhou({ .quadro = 8.0, .tela = 0.25 });
+    r.desenhou({ .quadro = 4.0, .tela = 0.5, .halo = 1.0 });
+    r.desenhou({ .quadro = 8.0, .tela = 0.25, .halo = 2.0 });
     EXPECT_DOUBLE_EQ(r.ultimoDesenho().quadro, 8.0);
     const Resumo s = r.tirar();
     EXPECT_DOUBLE_EQ(s.desenho.quadro, 6.0);
     EXPECT_DOUBLE_EQ(s.desenho.tela, 0.375);
+    EXPECT_DOUBLE_EQ(s.desenho.halo, 1.5);
+    EXPECT_DOUBLE_EQ(s.piorDesenho.halo, 2.0);
     EXPECT_DOUBLE_EQ(s.piorDesenho.quadro, 8.0);
     EXPECT_DOUBLE_EQ(s.piorDesenho.tela, 0.5);
     EXPECT_DOUBLE_EQ(r.tirar().desenho.quadro, 0.0); // sem medida, e nao uma divisao por zero

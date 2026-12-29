@@ -60,11 +60,24 @@ struct Tone
     float knee = 0.8f;
 };
 
+/// O brilho em volta do que e mais claro que a tela, com `mesh.halo` ligado (task 44).
+struct Halo
+{
+    /// Onde comeca, ja com a exposicao. Em 1, so o que passa do teto da tela brilha. Uma cor
+    /// comum, mesmo ao sol, fica de fora.
+    float threshold = 1.0f;
+    /// **Zero desliga,** e a placa nao faz nada por ele.
+    float strength = 1.0f;
+    /// De 0, colado em quem brilha, a 1, espalhado pela tela.
+    float size = 0.8f;
+};
+
 /// Um circulo macio virado para a camera (task 26).
 struct Billboard
 {
     cengine::math3d::Vec3 position = {};
     float radius = 0.1f;
+    /// Com `mesh.hdr` pode passar de 1, e e assim que uma chama tem halo.
     float color[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
     /// 1 SOMA luz ao que esta atras (faisca); 0 COBRE (poeira). Entre os dois,
     /// mistura.

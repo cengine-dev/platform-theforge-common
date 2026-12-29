@@ -6,17 +6,13 @@
 // Peca INTERNA: quem desenha inclui so o `ForgeMesh.h`. Sem `mesh.hdr` nada disto existe, e a
 // cena se desenha direto na tela.
 
-#include "ForgeMeshRecursos.h"
-#include "RelogioDaPlaca.h"
+#include "ForgeMeshHalo.h"
 
 #include "Shaders/FSL/tom.srt.h"
 
 namespace forgemesh {
 
 namespace detalhe {
-
-/// 16 bits por canal. O de 11 pesa metade, e tem menos passos que a tela nos tons claros.
-inline constexpr TinyImageFormat kFormatoDaCena = TinyImageFormat_R16G16B16A16_SFLOAT;
 
 inline RenderTarget*  gCenaRT = NULL;
 inline ResourceState  gEstadoDaCena = RESOURCE_STATE_RENDER_TARGET;
@@ -34,17 +30,23 @@ inline void ligarCenaAoTom()
     }
     for (uint32_t i = 0; i < gDesc.frameCount; ++i)
     {
-        DescriptorData p[2] = {};
+        // Sem halo o shader nem o le; o branco so preenche o descritor.
+        Texture*       halo = gHaloRT[0] ? gHaloRT[0]->pTexture : gCorPadrao;
+        DescriptorData p[3] = {};
         p[0].mIndex = SRT_RES_IDX(TomSrtData, PerFrame, gTom);
         p[0].ppBuffers = &gCbDoTom[i];
         p[1].mIndex = SRT_RES_IDX(TomSrtData, PerFrame, gCena);
         p[1].ppTextures = &gCenaRT->pTexture;
-        updateDescriptorSet(gRenderer, i, gConjuntoDoTom, 2, p);
+        p[2].mIndex = SRT_RES_IDX(TomSrtData, PerFrame, gHaloPronto);
+        p[2].ppTextures = &halo;
+        updateDescriptorSet(gRenderer, i, gConjuntoDoTom, 3, p);
     }
+    ligarHalo(gCenaRT);
 }
 
 inline void soltarCena()
 {
+    soltarImagensDoHalo();
     if (gCenaRT != NULL)
     {
         removeRenderTarget(gRenderer, gCenaRT);
@@ -54,12 +56,7 @@ inline void soltarCena()
 
 inline void levarCenaPara(const ResourceState estado)
 {
-    if (gEstadoDaCena != estado)
-    {
-        RenderTargetBarrier barreira = { gCenaRT, gEstadoDaCena, estado };
-        cmdResourceBarrier(gCmd, 0, NULL, 0, NULL, 1, &barreira);
-        gEstadoDaCena = estado;
-    }
+    levarPara(gCenaRT, gEstadoDaCena, estado);
 }
 
 inline void criarShaderDoTom()
@@ -72,33 +69,29 @@ inline void criarShaderDoTom()
     DescriptorSetDesc conjunto = SRT_SET_DESC(TomSrtData, PerFrame, gDesc.frameCount, 0);
     addDescriptorSet(gRenderer, &conjunto, &gConjuntoDoTom);
     gCbDoTom = criarConstantBuffers(gDesc.frameCount, sizeof(UniformeDoTom), "ForgeMesh CB tom");
+    if (gDesc.halo)
+    {
+        criarShadersDoHalo();
+    }
     waitForAllResourceLoads();
     ligarCenaAoTom();
 }
 
 /// `tela` e o formato da imagem da tela, e nao o da cena.
-inline void criarPipelineDoTom(TinyImageFormat tela, const SampleCount amostras, const uint32_t qualidade)
+inline void criarPipelineDoTom(const TinyImageFormat tela, const SampleCount amostras, const uint32_t qualidade)
 {
-    RasterizerStateDesc rasterizador = {};
-    rasterizador.mCullMode = CULL_MODE_NONE;
-
     PipelineDesc desc = {};
-    desc.mType = PIPELINE_TYPE_GRAPHICS;
     PIPELINE_LAYOUT_DESC(desc, NULL, SRT_LAYOUT_DESC(TomSrtData, PerFrame), NULL, NULL);
-    GraphicsPipelineDesc& g = desc.mGraphicsDesc;
-    g.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-    g.mRenderTargetCount = 1;
-    g.pColorFormats = &tela;
-    g.mSampleCount = amostras;
-    g.mSampleQuality = qualidade;
-    g.mDepthStencilFormat = TinyImageFormat_UNDEFINED;
-    g.pRasterizerState = &rasterizador;
-    g.pShaderProgram = gShaderDoTom;
-    addPipeline(gRenderer, &desc, &gPipelineDoTom);
+    criarPipelineDeTelaCheia(desc, gShaderDoTom, tela, amostras, qualidade, NULL, &gPipelineDoTom);
+    if (gDesc.halo)
+    {
+        criarPipelinesDoHalo();
+    }
 }
 
 inline void soltarPipelineDoTom()
 {
+    soltarPipelinesDoHalo();
     if (gPipelineDoTom)
     {
         removePipeline(gRenderer, gPipelineDoTom);
@@ -108,6 +101,7 @@ inline void soltarPipelineDoTom()
 
 inline void soltarShaderDoTom()
 {
+    soltarShadersDoHalo();
     if (gCbDoTom)
     {
         liberarConstantBuffers(gCbDoTom, gDesc.frameCount);
@@ -128,15 +122,21 @@ inline void soltarShaderDoTom()
 /// ultima malha e antes do primeiro texto, que por isso nao passa pela curva.
 inline void levarParaATela()
 {
-    forgetempo::placa().comecar(gCmd, forgetempo::Trecho::Tela);
+    // A normal como cor tem de chegar a tela como e: quem a le confere numeros.
+    const Tone  tom = gModo.usarMaterial ? gTom : Tone{ .exposure = 1.0f, .knee = 1.0f };
+    const float halo = gDesc.halo && gModo.usarMaterial ? gHalo.strength : 0.0f;
+
     cmdBindRenderTargets(gCmd, NULL);
     levarCenaPara(RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    if (halo > 0.0f)
+    {
+        espalharHalo(tom.exposure);
+    }
+    forgetempo::placa().comecar(gCmd, forgetempo::Trecho::Tela);
     forgeframe::detalhe::ligarAlvos(NULL);
 
-    // A normal como cor tem de chegar a tela como e: quem a le confere numeros.
-    const Tone    tom = gModo.usarMaterial ? gTom : Tone{ .exposure = 1.0f, .knee = 1.0f };
     UniformeDoTom uniforme = {};
-    uniforme.ajuste = float4(tom.exposure, tom.knee, 0.0f, 0.0f);
+    uniforme.ajuste = float4(tom.exposure, tom.knee, halo, 0.0f);
     escreverCb(gCbDoTom[gFrameIndex], uniforme);
 
     cmdBindPipeline(gCmd, gPipelineDoTom);
@@ -157,22 +157,15 @@ inline bool resizeScene(const uint32_t largura, const uint32_t altura, const flo
     }
     detalhe::soltarCena();
 
-    RenderTargetDesc cena = {};
-    cena.mWidth = largura;
-    cena.mHeight = altura;
-    cena.mDepth = 1;
-    cena.mArraySize = 1;
-    cena.mMipLevels = 1;
-    cena.mSampleCount = SAMPLE_COUNT_1;
-    cena.mFormat = detalhe::kFormatoDaCena;
-    cena.mClearValue = { { fundo[0], fundo[1], fundo[2], fundo[3] } };
-    cena.mStartState = RESOURCE_STATE_RENDER_TARGET;
-    cena.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-    cena.pName = "ForgeMesh cena";
-    addRenderTarget(detalhe::gRenderer, &cena, &detalhe::gCenaRT);
+    detalhe::gCenaRT = detalhe::criarImagemDeLuz(largura, altura, { { fundo[0], fundo[1], fundo[2], fundo[3] } }, "ForgeMesh cena");
     detalhe::gEstadoDaCena = RESOURCE_STATE_RENDER_TARGET;
+    const bool halo = !detalhe::gDesc.halo || detalhe::criarImagensDoHalo(largura, altura);
+    if (detalhe::gCenaRT == NULL || !halo)
+    {
+        return false;
+    }
     detalhe::ligarCenaAoTom();
-    return detalhe::gCenaRT != NULL;
+    return true;
 }
 
 /// O alvo da cena neste quadro, pronto para receber desenho. NULL sem `mesh.hdr`.

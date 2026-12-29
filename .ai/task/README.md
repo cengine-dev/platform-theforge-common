@@ -50,6 +50,7 @@ The Forge usado pelos jogos de estudo.
 | 41 | [Um corpo que faz duas coisas](41-um-corpo-duas-coisas.md) | **done** (0.43.0) | Animação |
 | 42 | [O tronco se vira](42-o-tronco-se-vira.md) | **done** (0.44.0) | Animação |
 | 43 | [A luz forte não é cortada](43-a-luz-forte.md) | **done** (0.45.0) | Plataforma / 3D |
+| 44 | [O que brilha tem halo](44-o-que-brilha-tem-halo.md) | **done** (0.46.0) | Plataforma / 3D |
 
 ## As tres tasks de DIVIDA (15-17), registradas em 2026-09-06
 

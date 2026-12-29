@@ -81,6 +81,7 @@ inline void init(Renderer* renderer, const MeshBatcherDesc& desc)
 {
     detalhe::gRenderer = renderer;
     detalhe::gDesc = desc;
+    detalhe::gDesc.hdr = desc.hdr || desc.halo;
     detalhe::gEnabled = desc.enabled && renderer != NULL;
     if (!detalhe::gEnabled)
     {
@@ -241,6 +242,16 @@ inline void setTone(const Tone& tom)
     if (detalhe::gEnabled)
     {
         detalhe::gTom = tom;
+    }
+}
+
+/// O brilho em volta da luz forte (task 44, EXPERIMENTAL). Vale ate a proxima chamada, e so com
+/// `mesh.halo` na desc.
+inline void setHalo(const Halo& halo)
+{
+    if (detalhe::gEnabled)
+    {
+        detalhe::gHalo = halo;
     }
 }
 

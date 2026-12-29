@@ -1,0 +1,28 @@
+// Da cena para o primeiro degrau do halo: so o que passa do limite (task 44).
+
+#include "halo.srt.h"
+#include "../../CurvaDeTom.h"
+
+STRUCT(PSInput)
+{
+    DATA(float4, Position, SV_Position);
+    DATA(float2, UV, TEXCOORD0);
+};
+
+ROOT_SIGNATURE(DefaultRootSignature)
+float4 PS_MAIN(PSInput In)
+{
+    INIT_MAIN;
+    float2 ponto = float2(1.0f, 1.0f) / float2(GetDimensions(gFonte, NO_SAMPLER));
+    float3 soma = float3(0.0f, 0.0f, 0.0f);
+    for (int i = 0; i < 4; ++i)
+    {
+        float2 canto = float2((i & 1) != 0 ? 1.0f : -1.0f, (i & 2) != 0 ? 1.0f : -1.0f);
+        float3 cor = SampleLvlTex2D(gFonte, gSamplerBilinearClamp, In.UV + canto * ponto, 0).rgb;
+        cor *= gAjusteDoHalo.ajuste.x;
+        float pico = max(cor.r, max(cor.g, cor.b));
+        // Os tres canais na mesma proporcao: o halo do laranja e laranja.
+        soma += cor * (sobraDoHalo(pico, gAjusteDoHalo.ajuste.y) / max(pico, 0.0001f));
+    }
+    RETURN(float4(soma * 0.25f, 1.0f));
+}

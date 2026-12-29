@@ -49,6 +49,7 @@ struct Desenho
 {
     double quadro = 0.0; ///< tudo
     double tela = 0.0;   ///< dentro dele, levar a cena para a tela
+    double halo = 0.0;   ///< dentro dele, o brilho em volta da luz forte
 };
 
 struct Resumo
@@ -104,9 +105,11 @@ public:
         m_ultimoDesenho = d;
         m_somaDosDesenhos.quadro += d.quadro;
         m_somaDosDesenhos.tela += d.tela;
+        m_somaDosDesenhos.halo += d.halo;
         ++m_desenhos;
         m_resumo.piorDesenho.quadro = d.quadro > m_resumo.piorDesenho.quadro ? d.quadro : m_resumo.piorDesenho.quadro;
         m_resumo.piorDesenho.tela = d.tela > m_resumo.piorDesenho.tela ? d.tela : m_resumo.piorDesenho.tela;
+        m_resumo.piorDesenho.halo = d.halo > m_resumo.piorDesenho.halo ? d.halo : m_resumo.piorDesenho.halo;
     }
     [[nodiscard]] const Desenho& ultimoDesenho() const { return m_ultimoDesenho; }
 
@@ -118,7 +121,8 @@ public:
         pronto.media = pronto.quadros > 0 ? m_soma / pronto.quadros : 0.0;
         if (m_desenhos > 0)
         {
-            pronto.desenho = { m_somaDosDesenhos.quadro / m_desenhos, m_somaDosDesenhos.tela / m_desenhos };
+            pronto.desenho = { m_somaDosDesenhos.quadro / m_desenhos, m_somaDosDesenhos.tela / m_desenhos,
+                               m_somaDosDesenhos.halo / m_desenhos };
         }
         m_somaDosDesenhos = {};
         m_desenhos = 0;

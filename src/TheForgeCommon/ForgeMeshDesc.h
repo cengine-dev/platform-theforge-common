@@ -80,6 +80,12 @@ struct MeshBatcherDesc
     /// quadro. Desligado, nada disso existe e a cena se desenha direto na tela.
     bool hdr = false;
 
+    /// O que passa do teto da tela ganha um brilho em volta, e o `setHalo` o ajusta (task 44,
+    /// EXPERIMENTAL). Liga o `hdr` junto: sem ele nada passa do teto.
+    ///
+    /// Custa mais um terco da imagem do `hdr`, e nove passadas em imagens menores que a janela.
+    bool halo = false;
+
     /// Frames in flight do casco. Preenchido pelo casco, nao pelo jogo.
     uint32_t frameCount = 2;
 };

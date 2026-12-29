@@ -6,6 +6,7 @@
 STRUCT(PSInput)
 {
     DATA(float4, Position, SV_Position);
+    DATA(float2, UV, TEXCOORD0);
 };
 
 ROOT_SIGNATURE(DefaultRootSignature)
@@ -14,6 +15,11 @@ float4 PS_MAIN(PSInput In)
     INIT_MAIN;
     // Ponto a ponto: as duas imagens tem o mesmo tamanho.
     float3 cor = LoadTex2D(gCena, 0, int2(In.Position.xy), 0).rgb * gTom.ajuste.x;
+    // Antes da curva: o halo soma luz, e quem a poe na tela e ela.
+    if (gTom.ajuste.z > 0.0f)
+    {
+        cor += SampleLvlTex2D(gHaloPronto, gSamplerBilinearClamp, In.UV, 0).rgb * gTom.ajuste.z;
+    }
     float  joelho = gTom.ajuste.y;
     if (joelho < 1.0f)
     {

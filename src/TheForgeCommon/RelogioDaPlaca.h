@@ -20,8 +20,9 @@ enum class Trecho : uint32_t
 {
     Quadro, ///< tudo o que a placa fez
     Tela,   ///< so levar a cena para a tela
+    Halo,   ///< so o brilho em volta da luz forte
 };
-inline constexpr uint32_t kTrechos = 2;
+inline constexpr uint32_t kTrechos = 3;
 
 class RelogioDaPlaca
 {
@@ -56,10 +57,10 @@ public:
         m_primeira = indice * kTrechos;
         if (m_anotados & (1u << indice))
         {
-            relogio().desenhou({ .quadro = ler(Trecho::Quadro), .tela = ler(Trecho::Tela) });
+            relogio().desenhou({ .quadro = ler(Trecho::Quadro), .tela = ler(Trecho::Tela), .halo = ler(Trecho::Halo) });
         }
         m_anotados |= 1u << indice;
-        m_temTela = false;
+        m_feitos = 0;
         comecar(cmd, Trecho::Quadro);
     }
     void comecar(Cmd* cmd, const Trecho trecho)
@@ -76,7 +77,7 @@ public:
         {
             QueryDesc qual = { m_primeira + static_cast<uint32_t>(trecho) };
             cmdEndQuery(cmd, m_horas, &qual);
-            m_temTela = m_temTela || trecho == Trecho::Tela;
+            m_feitos |= 1u << static_cast<uint32_t>(trecho);
         }
     }
     /// Por ultimo, com nenhum alvo ligado.
@@ -86,10 +87,13 @@ public:
         {
             return;
         }
-        if (!m_temTela) // uma hora que ninguem anotou nao pode ser lida
+        for (const Trecho trecho : { Trecho::Tela, Trecho::Halo })
         {
-            comecar(cmd, Trecho::Tela);
-            acabar(cmd, Trecho::Tela);
+            if (!(m_feitos & (1u << static_cast<uint32_t>(trecho)))) // hora que ninguem anotou nao se le
+            {
+                comecar(cmd, trecho);
+                acabar(cmd, trecho);
+            }
         }
         acabar(cmd, Trecho::Quadro);
         cmdResolveQuery(cmd, m_horas, m_primeira, kTrechos);
@@ -110,7 +114,7 @@ private:
     double     m_porSegundo = 1.0;
     uint32_t   m_primeira = 0;
     uint32_t   m_anotados = 0; ///< um bit por quadro em voo
-    bool       m_temTela = false;
+    uint32_t   m_feitos = 0; ///< um bit por trecho deste quadro
 };
 
 /// O do casco. So anda em quem liga a ponte 3D.

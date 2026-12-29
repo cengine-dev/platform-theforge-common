@@ -26,3 +26,15 @@ inline float clarearTom(float tirado)
 {
     return 1.0f - 1.0f / (0.15f * tirado + 1.0f);
 }
+
+/// Quanto de `pico` vira halo (task 44): o que passa do `limite`. Cresce cada vez menos e nunca
+/// chega a 10, para um ponto ofuscante nao lavar a tela inteira.
+inline float sobraDoHalo(float pico, float limite)
+{
+    if (pico <= limite)
+    {
+        return 0.0f;
+    }
+    float sobra = pico - limite;
+    return sobra / (1.0f + 0.1f * sobra);
+}

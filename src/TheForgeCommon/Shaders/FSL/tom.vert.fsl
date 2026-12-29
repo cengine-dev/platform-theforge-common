@@ -3,6 +3,7 @@
 STRUCT(VSOutput)
 {
     DATA(float4, Position, SV_Position);
+    DATA(float2, UV, TEXCOORD0);
 };
 
 ROOT_SIGNATURE(DefaultRootSignature)
@@ -11,5 +12,6 @@ VSOutput VS_MAIN(SV_VertexID(uint) vertice)
     INIT_MAIN;
     VSOutput Out;
     Out.Position = float4(vertice == 2u ? 3.0f : -1.0f, vertice == 0u ? -3.0f : 1.0f, 0.0f, 1.0f);
+    Out.UV = float2(vertice == 2u ? 2.0f : 0.0f, vertice == 0u ? 2.0f : 0.0f);
     RETURN(Out);
 }

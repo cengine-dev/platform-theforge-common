@@ -61,3 +61,21 @@ TEST(CurvaDeTomTest, OLaranjaDeUmaExplosaoContinuaLaranja)
     EXPECT_LT(saiu[1], 0.75f);
     EXPECT_LT(saiu[2], saiu[1] - 0.15f);
 }
+
+TEST(CurvaDeTomTest, SoOQuePassaDoLimiteViraHalo)
+{
+    // Branco ao sol comum da arena, com a ambiente: 0,34. Nada disso pode brilhar.
+    for (float pico = 0.0f; pico <= 1.0f; pico += 0.01f)
+    {
+        EXPECT_EQ(sobraDoHalo(pico, 1.0f), 0.0f);
+    }
+    float antes = 0.0f;
+    for (float pico = 1.01f; pico < 1000.0f; pico *= 1.1f)
+    {
+        const float agora = sobraDoHalo(pico, 1.0f);
+        EXPECT_GT(agora, antes) << pico;
+        EXPECT_LT(agora, 10.0f) << pico;
+        antes = agora;
+    }
+    EXPECT_LT(sobraDoHalo(1.001f, 1.0f), 0.002f); // comeca do zero, sem salto
+}

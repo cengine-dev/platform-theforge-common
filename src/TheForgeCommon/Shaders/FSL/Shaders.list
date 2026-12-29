@@ -57,3 +57,15 @@
 #frag tom.frag
 #include "tom.frag.fsl"
 #end
+
+#frag halo_passa.frag
+#include "halo_passa.frag.fsl"
+#end
+
+#frag halo_desce.frag
+#include "halo_desce.frag.fsl"
+#end
+
+#frag halo_sobe.frag
+#include "halo_sobe.frag.fsl"
+#end

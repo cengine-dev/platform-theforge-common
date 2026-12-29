@@ -4,7 +4,7 @@
 //
 // Peca INTERNA: quem desenha inclui so o `ForgeMesh.h`.
 
-#include "ForgeMeshEstado.h"
+#include "ForgeMeshRecursos.h"
 
 namespace forgemesh {
 
@@ -64,12 +64,7 @@ inline void criarPipelineDeSombra(PipelineDesc desc, const uint32_t variante)
 /// Deixa o mapa de sombra pronto para escrever ou para ler. Nada a fazer se ja esta.
 inline void levarMapaPara(const ResourceState estado)
 {
-    if (gMapaDeSombraRT != NULL && gEstadoDoMapa != estado)
-    {
-        RenderTargetBarrier barreira = { gMapaDeSombraRT, gEstadoDoMapa, estado };
-        cmdResourceBarrier(gCmd, 0, NULL, 0, NULL, 1, &barreira);
-        gEstadoDoMapa = estado;
-    }
+    levarPara(gMapaDeSombraRT, gEstadoDoMapa, estado);
 }
 
 /// Troca o alvo do quadro pelo mapa, limpo. O par e o `fecharMapaDeSombra`.

@@ -260,6 +260,7 @@ inline DirectionalLight  gLuz = {};
 inline Ambient           gAmbiente = {};
 inline ModoDeConferencia gModo = {};
 inline Tone              gTom = {};
+inline Halo              gHalo = {};
 
 static_assert(kMaxLuzesPontuais == FORGEMESH_MAX_LUZES, "o teto de luzes do shader e o do C++ divergiram");
 inline std::vector<PointLight> gLuzesPontuais; // as do quadro
