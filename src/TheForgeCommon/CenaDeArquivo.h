@@ -1,6 +1,6 @@
 #pragma once
 
-// CenaDeArquivo — um lugar da `cengine::scene3d` na tela (task 37). EXPERIMENTAL.
+// CenaDeArquivo — um lugar da `cengine::scene3d` na tela (task 37).
 //
 //     const auto lida = lerCena("cripta.scene");
 //     if (!lida) { ... lida.error ... }

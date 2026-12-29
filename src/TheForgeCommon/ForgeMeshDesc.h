@@ -152,6 +152,11 @@ struct Stats
     uint32_t malhas = 0;
     uint32_t materiais = 0;
     uint32_t esperandoGpu = 0;
+
+    // Malhas, materiais e texturas pedidos que nao carregaram, desde que o casco abriu.
+    // O log diz quais. Sem material o corpo sai BRANCO, o que parece uma escolha: quem
+    // desenha um jogo mostra este numero na tela.
+    uint32_t falhas = 0;
 };
 
 } // namespace forgemesh

@@ -72,6 +72,7 @@ inline Ator             gAtores[kMaxAtores];
 inline TabelaDeRecursos gVagasDeRig{ kMaxRigs };
 inline TabelaDeRecursos gVagasDeClipe{ kMaxClipes };
 inline TabelaDeRecursos gVagasDeAtor{ kMaxAtores };
+inline uint32_t         gFalhas = 0; // ver `Stats::falhas`
 
 /// O esqueleto carregado. NULL para handle invalido. Quem guardar o ponteiro
 /// (o `forgeskeleton`) tem de `prender` o handle em `gVagasDeRig`.
@@ -159,6 +160,7 @@ inline bool soltarSeLivre(TabelaDeRecursos& vagas, const uint32_t h, void (*cons
     const RigHandle h = detalhe::gVagasDeRig.ocupar();
     if (h == kInvalido)
     {
+        ++detalhe::gFalhas;
         LOGF(eERROR, "[forgeanim] limite de %u esqueletos carregando '%s'", kMaxRigs, arquivo);
         return kInvalido;
     }
@@ -166,6 +168,7 @@ inline bool soltarSeLivre(TabelaDeRecursos& vagas, const uint32_t h, void (*cons
     rig.Initialize(RD_ANIMATIONS, arquivo);
     if (rig.mNumJoints == 0)
     {
+        ++detalhe::gFalhas;
         LOGF(eERROR, "[forgeanim] esqueleto '%s' nao carregou", arquivo);
         detalhe::soltarSeLivre(detalhe::gVagasDeRig, h, detalhe::soltarRig, "esqueleto");
         return kInvalido;
@@ -194,6 +197,7 @@ inline bool unloadRig(const RigHandle h)
     const int32_t junta = r ? r->FindJoint(nome) : -1;
     if (junta < 0)
     {
+        ++detalhe::gFalhas;
         LOGF(eERROR, "[forgeanim] o esqueleto nao tem a junta '%s'", nome);
         return kInvalido;
     }
@@ -206,6 +210,7 @@ inline bool unloadRig(const RigHandle h)
     const ClipHandle h = detalhe::gVagasDeClipe.ocupar();
     if (h == kInvalido)
     {
+        ++detalhe::gFalhas;
         LOGF(eERROR, "[forgeanim] limite de %u clipes carregando '%s'", kMaxClipes, arquivo);
         return kInvalido;
     }
@@ -213,6 +218,7 @@ inline bool unloadRig(const RigHandle h)
     clipe.Initialize(RD_ANIMATIONS, arquivo, NULL);
     if (!(clipe.GetDuration() > 0.0f))
     {
+        ++detalhe::gFalhas;
         LOGF(eERROR, "[forgeanim] clipe '%s' nao carregou", arquivo);
         detalhe::soltarSeLivre(detalhe::gVagasDeClipe, h, detalhe::soltarClipe, "clipe");
         return kInvalido;
@@ -233,6 +239,7 @@ inline bool unloadClip(const ClipHandle h)
 {
     if (detalhe::rig(rig) == NULL || clipes == NULL || quantos == 0 || quantos > kMaxFaixas)
     {
+        ++detalhe::gFalhas;
         LOGF(eERROR, "[forgeanim] createActor com esqueleto ou lista de clipes invalida (%u clipes)", quantos);
         return kInvalido;
     }
@@ -240,6 +247,7 @@ inline bool unloadClip(const ClipHandle h)
     {
         if (detalhe::clipe(clipes[i]) == NULL)
         {
+            ++detalhe::gFalhas;
             LOGF(eERROR, "[forgeanim] createActor: a faixa %u nao tem clipe - o loadClip falhou?", i);
             return kInvalido;
         }
@@ -248,6 +256,7 @@ inline bool unloadClip(const ClipHandle h)
     const ActorHandle h = detalhe::gVagasDeAtor.ocupar();
     if (h == kInvalido)
     {
+        ++detalhe::gFalhas;
         LOGF(eERROR, "[forgeanim] limite de %u atores", kMaxAtores);
         return kInvalido;
     }
@@ -381,10 +390,12 @@ struct Stats
     uint32_t rigs = 0;
     uint32_t clipes = 0;
     uint32_t atores = 0;
+    uint32_t falhas = 0; // esqueletos, clipes, juntas e atores pedidos que nao vieram; o log diz quais
 };
 [[nodiscard]] inline Stats stats()
 {
-    return { detalhe::gVagasDeRig.vivos(), detalhe::gVagasDeClipe.vivos(), detalhe::gVagasDeAtor.vivos() };
+    return { detalhe::gVagasDeRig.vivos(), detalhe::gVagasDeClipe.vivos(), detalhe::gVagasDeAtor.vivos(),
+             detalhe::gFalhas };
 }
 
 /// Solta tudo. Chamado pelo casco.
@@ -408,6 +419,7 @@ inline void exit()
     }
     detalhe::gVagasDeClipe.iniciar(kMaxClipes);
     detalhe::gVagasDeRig.iniciar(kMaxRigs);
+    detalhe::gFalhas = 0;
 }
 
 } // namespace forgeanim

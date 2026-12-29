@@ -204,6 +204,7 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
     }
     if (!detalhe::gVagasDeMalha.temVaga())
     {
+        ++detalhe::gFalhas;
         LOGF(eERROR, "[forgemesh] maxMeshes (%u) estourado carregando '%s' (%u ainda esperam a GPU)",
              detalhe::gDesc.maxMeshes, binPath, detalhe::gVagasDeMalha.esperando());
         return kSemMalha;
@@ -227,6 +228,7 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
 
     if (geometria == NULL)
     {
+        ++detalhe::gFalhas;
         LOGF(eERROR, "[forgemesh] '%s' nao carregou", binPath);
         return kSemMalha;
     }
@@ -234,6 +236,7 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
     {
         // Sem este aviso os pesos chegariam zerados, todo vertice iria para a
         // origem e a malha sumiria.
+        ++detalhe::gFalhas;
         LOGF(eERROR, "[forgemesh] '%s' nao tem juntas - use loadMesh, ou exporte com o esqueleto", binPath);
         if (dados)
         {
@@ -257,6 +260,7 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
     // ser?"*, e ela so protege se alguem a fizer.
     if (geometria->mVertexStrides[0] != passoDe(variante))
     {
+        ++detalhe::gFalhas;
         LOGF(eERROR, "[forgemesh] '%s': passo %u B, esperado %u B - o layout e o shader divergiram", binPath,
              geometria->mVertexStrides[0], passoDe(variante));
     }
@@ -280,6 +284,7 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
 {
     if (detalhe::gEnabled && !detalhe::gDesc.skinning)
     {
+        ++detalhe::gFalhas;
         LOGF(eERROR, "[forgemesh] loadSkinnedMesh('%s') com mesh.skinning desligado", binPath);
         return kSemMalha;
     }
@@ -308,11 +313,13 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
         // devolveria "sem material" e o objeto sairia BRANCO -- plausivel, e sem
         // nada dizendo por que. Todo outro caminho de erro deste modulo loga; a
         // primeira versao deste esqueceu.
+        ++detalhe::gFalhas;
         LOGF(eERROR, "[forgemesh] loadMaterial antes do load() do casco - carregue material no onEnter da cena");
         return kSemMaterial;
     }
     if (!detalhe::gVagasDeMaterial.temVaga())
     {
+        ++detalhe::gFalhas;
         LOGF(eERROR, "[forgemesh] maxMaterials (%u) estourado (%u ainda esperam a GPU)", detalhe::gDesc.maxMaterials,
              detalhe::gVagasDeMaterial.esperando());
         return kSemMaterial;
@@ -335,6 +342,7 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
         waitForAllResourceLoads();
         if (textura == NULL)
         {
+            ++detalhe::gFalhas;
             LOGF(eERROR, "[forgemesh] textura '%s' nao carregou - fica o mapa padrao", caminho);
         }
         return textura;

@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.39.0)
+## Conteudo (0.40.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,15 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.40.0
+
+Da revisao do ciclo do cenario (task 38). Quem ja usa o casco nao muda nada.
+
+- **`forgemesh::Stats::falhas`** e **`forgeanim::Stats::falhas`**: quantos recursos pedidos nao
+  carregaram. O log ja dizia quais, mas so ele: na arena, material sem vaga virou inimigo
+  branco, e pareceu de proposito.
+- **`CenaDeArquivo` e `lerCena` deixam de ser EXPERIMENTAIS**: a arena os usa como nasceram.
 
 ### Novo na 0.39.0
 

@@ -87,6 +87,7 @@ inline void init(Renderer* renderer, const MeshBatcherDesc& desc)
         return;
     }
     detalhe::gAlocado = true;
+    detalhe::gFalhas = 0;
 
     detalhe::gVagasDeMalha.iniciar(desc.maxMeshes);
     detalhe::gVagasDeMaterial.iniciar(desc.maxMaterials);
@@ -319,6 +320,7 @@ inline Stats lastFrameStats()
     stats.malhas = detalhe::gVagasDeMalha.vivos();
     stats.materiais = detalhe::gVagasDeMaterial.vivos();
     stats.esperandoGpu = detalhe::gVagasDeMalha.esperando() + detalhe::gVagasDeMaterial.esperando();
+    stats.falhas = detalhe::gFalhas;
     return stats;
 }
 

@@ -265,6 +265,7 @@ inline std::vector<PointLight> gLuzesPontuais; // as do quadro
 
 inline Stats gCurrent = {};
 inline Stats gLastFrame = {};
+inline uint32_t gFalhas = 0; // ver `Stats::falhas`
 
 } // namespace detalhe
 

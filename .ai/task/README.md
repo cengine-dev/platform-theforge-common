@@ -44,6 +44,7 @@ The Forge usado pelos jogos de estudo.
 | 35 | [A troca de cenario](35-a-troca-de-cenario.md) | **done** (0.37.0) | Plataforma / 3D |
 | 36 | [Na divisa com o jogo](36-na-divisa-com-o-jogo.md) | **done** (0.38.0) | Plataforma |
 | 37 | [Um lugar na tela](37-um-lugar-na-tela.md) | **done** (0.39.0) | Plataforma / 3D |
+| 38 | [O que não carregou](38-o-que-nao-carregou.md) | **done** (0.40.0) | Plataforma / 3D |
 
 ## As tres tasks de DIVIDA (15-17), registradas em 2026-09-06
 
