@@ -1,7 +1,11 @@
 #include "ForgeAudio.h"
 
+#include "TabelaDeRecursos.h"
+#include "VozesDeAudio.h"
+
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <utility>
 
 // XAudio2 2.9: vem no Windows 10 SDK e nao exige COM inicializado (ao contrario
@@ -76,7 +80,33 @@ struct AudioPlayer::Impl
     IXAudio2*               engine = nullptr;
     IXAudio2MasteringVoice* master = nullptr;
     IXAudio2SourceVoice*    voices[kVoiceCount] = {};
-    size_t                  nextVoice = 0;
+    Voz                     tocando[kVoiceCount] = {};
+    uint32_t                ordem = 0;
+
+    IXAudio2SourceVoice* loops[kLoopCount] = {};
+    TabelaDeRecursos     vagas{ kLoopCount };
+
+    /// Troca o que a voz toca, e comeca. O XAudio2 le `samples` direto, sem copiar.
+    static bool comecar(IXAudio2SourceVoice& voz, const std::vector<int16_t>& samples, const bool repete)
+    {
+        voz.Stop();
+        voz.FlushSourceBuffers();
+
+        XAUDIO2_BUFFER buffer = {};
+        buffer.AudioBytes = static_cast<UINT32>(samples.size() * sizeof(int16_t));
+        buffer.pAudioData = reinterpret_cast<const BYTE*>(samples.data());
+        buffer.Flags = XAUDIO2_END_OF_STREAM;
+        buffer.LoopCount = repete ? XAUDIO2_LOOP_INFINITE : 0;
+        return SUCCEEDED(voz.SubmitSourceBuffer(&buffer)) && SUCCEEDED(voz.Start());
+    }
+
+    /// O XAudio2 vai do valor de antes ao novo em 1 ms, medido: nao faz clique.
+    void ajustar(IXAudio2SourceVoice& voz, const float volume, const float pan) const
+    {
+        const Ouvidos o = ouvidos(volume, pan);
+        const float   matriz[2] = { o.esquerdo, o.direito };
+        voz.SetOutputMatrix(master, 1, 2, matriz);
+    }
 };
 
 AudioPlayer::~AudioPlayer() { shutdown(); }
@@ -108,7 +138,9 @@ bool AudioPlayer::init(std::vector<std::vector<int16_t>> samples)
         return false; // sem audio: o jogo roda mudo, e isso NAO e um erro fatal
     }
 
-    if (const HRESULT hr = impl->engine->CreateMasteringVoice(&impl->master); FAILED(hr))
+    // Dois canais sempre: e para eles que o `ouvidos` faz a conta. Numa caixa com mais, o
+    // Windows distribui.
+    if (const HRESULT hr = impl->engine->CreateMasteringVoice(&impl->master, 2); FAILED(hr))
     {
         m_lastError = static_cast<uint32_t>(hr);
         impl->engine->Release();
@@ -131,6 +163,13 @@ bool AudioPlayer::init(std::vector<std::vector<int16_t>> samples)
         if (FAILED(impl->engine->CreateSourceVoice(&voice, &format)))
         {
             voice = nullptr;
+        }
+    }
+    for (auto& loop: impl->loops)
+    {
+        if (FAILED(impl->engine->CreateSourceVoice(&loop, &format)))
+        {
+            loop = nullptr;
         }
     }
 
@@ -164,15 +203,16 @@ void AudioPlayer::shutdown()
 
 void AudioPlayer::desligarVozes()
 {
-    for (auto& voice: m_impl->voices)
-    {
-        if (voice)
+    const auto destruir = [](IXAudio2SourceVoice*& voz) {
+        if (voz)
         {
-            voice->Stop();
-            voice->DestroyVoice();
-            voice = nullptr;
+            voz->Stop();
+            voz->DestroyVoice();
+            voz = nullptr;
         }
-    }
+    };
+    std::for_each(std::begin(m_impl->voices), std::end(m_impl->voices), destruir);
+    std::for_each(std::begin(m_impl->loops), std::end(m_impl->loops), destruir);
 
     if (m_impl->master)
     {
@@ -187,44 +227,91 @@ void AudioPlayer::desligarVozes()
     m_impl = nullptr;
 }
 
-void AudioPlayer::play(const cengine::audio::SoundId id)
+void AudioPlayer::play(const cengine::audio::SoundId id) { play(id, 1.0f, 0.0f); }
+
+// O buffer aponta para m_samples, que vive enquanto o AudioPlayer viver. Por isso o player
+// NAO pode morrer antes das vozes pararem (o shutdown() cuida disso, nesta ordem).
+void AudioPlayer::play(const cengine::audio::SoundId id, const float volume, const float pan)
 {
-    if (!m_impl || id >= m_samples.size())
+    if (!m_impl || id >= m_samples.size() || m_samples[id].empty() || !(volume > 0.0f))
     {
-        return; // mudo (sem device) ou id fora da tabela: no-op seguro
+        return; // mudo (sem device), id fora da tabela ou inaudivel: no-op seguro
     }
 
-    const auto& samples = m_samples[id];
-    if (samples.empty())
+    for (size_t i = 0; i < kVoiceCount; ++i)
+    {
+        XAUDIO2_VOICE_STATE estado = {};
+        if (m_impl->voices[i])
+        {
+            m_impl->voices[i]->GetState(&estado, XAUDIO2_VOICE_NOSAMPLESPLAYED);
+        }
+        m_impl->tocando[i].livre = estado.BuffersQueued == 0;
+    }
+    const size_t i = escolherVoz(m_impl->tocando, kVoiceCount, volume);
+    if (i == kNenhumaVoz || !m_impl->voices[i])
     {
         return;
     }
+    m_impl->tocando[i] = { .livre = false, .volume = volume, .ordem = ++m_impl->ordem };
+    m_impl->ajustar(*m_impl->voices[i], volume, pan);
+    Impl::comecar(*m_impl->voices[i], m_samples[id], false);
+}
 
-    // Round-robin: a proxima voz do pool. Se ela ainda estiver tocando, o
-    // FlushSourceBuffers corta o som velho — num arcade, o som NOVO importa mais.
-    IXAudio2SourceVoice* voice = m_impl->voices[m_impl->nextVoice];
-    m_impl->nextVoice = (m_impl->nextVoice + 1) % kVoiceCount;
+LoopHandle AudioPlayer::startLoop(const cengine::audio::SoundId id, const float volume, const float pan)
+{
+    if (!m_impl || id >= m_samples.size() || m_samples[id].empty())
+    {
+        return kSemLoop;
+    }
+    const LoopHandle loop = m_impl->vagas.ocupar();
+    if (loop == TabelaDeRecursos::kInvalido)
+    {
+        return kSemLoop;
+    }
+    if (IXAudio2SourceVoice* const voz = m_impl->loops[TabelaDeRecursos::vagaDe(loop)])
+    {
+        m_impl->ajustar(*voz, volume, pan);
+        Impl::comecar(*voz, m_samples[id], true);
+    }
+    return loop;
+}
 
-    if (!voice)
+void AudioPlayer::setLoop(const LoopHandle loop, const float volume, const float pan)
+{
+    if (m_impl && m_impl->vagas.vale(loop))
+    {
+        if (IXAudio2SourceVoice* const voz = m_impl->loops[TabelaDeRecursos::vagaDe(loop)])
+        {
+            m_impl->ajustar(*voz, volume, pan);
+        }
+    }
+}
+
+/// So cala: o `Stop` do XAudio2 corta a onda no meio, e isso e um clique. A voz para de fato
+/// quando outro som ocupar a vaga.
+void AudioPlayer::stopLoop(const LoopHandle loop)
+{
+    setLoop(loop, 0.0f, 0.0f);
+    if (m_impl && m_impl->vagas.aposentar(loop, 0))
+    {
+        m_impl->vagas.passarQuadro([](uint32_t) {});
+    }
+}
+
+void AudioPlayer::stopLoops()
+{
+    if (!m_impl)
     {
         return;
     }
-
-    voice->Stop();
-    voice->FlushSourceBuffers();
-
-    XAUDIO2_BUFFER buffer = {};
-    buffer.AudioBytes = static_cast<UINT32>(samples.size() * sizeof(int16_t));
-    buffer.pAudioData = reinterpret_cast<const BYTE*>(samples.data());
-    buffer.Flags = XAUDIO2_END_OF_STREAM;
-
-    // O buffer aponta para m_samples, que vive enquanto o AudioPlayer viver — o
-    // XAudio2 le direto dali, sem copiar. Por isso o player NAO pode morrer antes
-    // das vozes pararem (o shutdown() cuida disso, nesta ordem).
-    if (SUCCEEDED(voice->SubmitSourceBuffer(&buffer)))
+    for (IXAudio2SourceVoice* const voz: m_impl->loops)
     {
-        voice->Start();
+        if (voz)
+        {
+            m_impl->ajustar(*voz, 0.0f, 0.0f);
+        }
     }
+    m_impl->vagas.aposentarTodas();
 }
 
 } // namespace forgeaudio

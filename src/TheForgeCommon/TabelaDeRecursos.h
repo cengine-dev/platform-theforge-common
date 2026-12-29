@@ -70,6 +70,18 @@ public:
         return true;
     }
 
+    /// Todos os handles deixam de valer, e as vagas voltam agora. Para quando nada mais usa
+    /// nenhum deles.
+    void aposentarTodas()
+    {
+        for (Vaga& v : m_vagas)
+        {
+            v.geracao = (v.geracao + (v.estado == Estado::Viva ? 1u : 0u)) & 0xffffu;
+            v.estado = Estado::Livre;
+            v.presos = 0;
+        }
+    }
+
     /// Mais um que depende dele. Cada `prender` pede um `largar`.
     void prender(const uint32_t handle)
     {

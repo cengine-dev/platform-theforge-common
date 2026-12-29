@@ -35,6 +35,7 @@ add_executable(casco_testes
     SombraDirecionalTest.cpp
     TabelaDeRecursosTest.cpp
     TransicaoDeClipesTest.cpp
+    VozesDeAudioTest.cpp
 )
 target_include_directories(casco_testes PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../src/TheForgeCommon")
 target_link_libraries(casco_testes PRIVATE cengine::camera3d gtest_main)

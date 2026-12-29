@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 #include <vector>
 
 #include <cengine/audio/Player.hpp>
@@ -34,6 +35,10 @@
 
 namespace forgeaudio {
 
+/// Um som que se repete, do `startLoop` ao `stopLoop`.
+using LoopHandle = uint32_t;
+inline constexpr LoopHandle kSemLoop = 0xffffffffu;
+
 /// Sintetiza um blip de onda QUADRADA (a voz do arcade): frequencia varrendo
 /// de `fromHz` a `toHz`, com decaimento exponencial (ataque instantaneo +
 /// queda rapida). E o tijolo das receitas dos jogos.
@@ -49,10 +54,12 @@ class AudioPlayer final: public cengine::audio::Player
 public:
     static constexpr uint32_t kSampleRate = 44100;
 
-    /// Vozes simultaneas. Poucas de proposito: quando estouram, a mais antiga e
-    /// reciclada — num jogo de arcade, um som novo importa mais que um som
-    /// velho terminando.
+    /// Vozes simultaneas dos sons que acabam sozinhos. Quando faltam, cala a que toca mais
+    /// baixo, e no empate a mais antiga (`VozesDeAudio.h`).
     static constexpr size_t kVoiceCount = 8;
+
+    /// Os que se repetem tem vozes so deles: golpe nenhum corta uma musica.
+    static constexpr size_t kLoopCount = 16;
 
     AudioPlayer() = default;
     ~AudioPlayer() override;
@@ -69,6 +76,35 @@ public:
     /// de enum da base mantem `play(Sound::Sword)` valendo.
     void play(cengine::audio::SoundId id) override;
     using cengine::audio::Player::play;
+
+    /// `volume` de 0 a 1, `pan` de -1 (esquerda) a 1 (direita): o que a `audio3d::hear` da.
+    /// `play(id)` e o mesmo que volume 1 e pan 0. Com volume zero, nem ocupa uma voz.
+    void play(cengine::audio::SoundId id, float volume, float pan);
+    template <typename Sound>
+        requires std::is_enum_v<Sound>
+    void play(const Sound sound, const float volume, const float pan)
+    {
+        play(static_cast<cengine::audio::SoundId>(sound), volume, pan);
+    }
+
+    // EXPERIMENTAL (task 40), daqui ate o `stopLoops`.
+
+    /// Toca `id` sem parar, do comeco ao fim e de volta. Quem escreve o som cuida da emenda.
+    ///
+    /// `kSemLoop` sem placa de som, com id fora da tabela ou sem voz: as outras duas funcoes o
+    /// aceitam, e nao fazem nada.
+    [[nodiscard]] LoopHandle startLoop(cengine::audio::SoundId id, float volume = 1.0f, float pan = 0.0f);
+    template <typename Sound>
+        requires std::is_enum_v<Sound>
+    [[nodiscard]] LoopHandle startLoop(const Sound sound, const float volume = 1.0f, const float pan = 0.0f)
+    {
+        return startLoop(static_cast<cengine::audio::SoundId>(sound), volume, pan);
+    }
+
+    /// Pode ser a cada quadro. Com volume zero ele continua, calado.
+    void setLoop(LoopHandle loop, float volume, float pan);
+    void stopLoop(LoopHandle loop);
+    void stopLoops(); ///< todos
 
     /// HRESULT do ultimo erro (0 se nao houve). Quem loga e o composition root.
     [[nodiscard]] uint32_t lastError() const { return m_lastError; }

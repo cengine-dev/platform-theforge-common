@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.41.0)
+## Conteudo (0.42.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,16 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.42.0
+
+O som ganha lugar (task 40). `play(id)` soa como sempre.
+
+- **`AudioPlayer::play(id, volume, pan)`**, com o que a `cengine::audio3d` responde.
+- **`startLoop`, `setLoop`, `stopLoop` e `stopLoops`** (EXPERIMENTAIS): um som que se repete, em
+  vozes so dele.
+- **Quando faltam vozes, cala a que toca mais baixo.** Antes era sempre a seguinte do rodizio,
+  mesmo com outra livre.
 
 ### Novo na 0.41.0
 

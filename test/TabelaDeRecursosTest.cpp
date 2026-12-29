@@ -149,3 +149,19 @@ TEST(TabelaDeRecursosPresaTest, LargarAMaisNaoDaAVolta)
     EXPECT_EQ(tabela.presos(TabelaDeRecursos::kInvalido), 0u);
     EXPECT_TRUE(tabela.aposentar(h, 0));
 }
+
+TEST_F(TabelaDeRecursosTest, AposentarTodasLiberaEInvalida)
+{
+    TabelaDeRecursos t{ 2 };
+    const uint32_t   a = t.ocupar();
+    const uint32_t   b = t.ocupar();
+    t.prender(b);
+    t.aposentarTodas();
+    EXPECT_FALSE(t.vale(a));
+    EXPECT_FALSE(t.vale(b));
+    const uint32_t c = t.ocupar();
+    EXPECT_TRUE(t.vale(c));
+    EXPECT_NE(c, a);
+    EXPECT_EQ(t.vivos(), 1u);
+    EXPECT_EQ(t.presos(c), 0u);
+}
