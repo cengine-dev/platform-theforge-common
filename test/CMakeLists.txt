@@ -28,6 +28,7 @@ set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(cengine googletest)
 
 add_executable(casco_testes
+    CamadasDeClipesTest.cpp
     LoteDoQuadroTest.cpp
     LuzesPontuaisTest.cpp
     ParticulasTest.cpp

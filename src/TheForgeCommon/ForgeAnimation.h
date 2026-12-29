@@ -30,12 +30,13 @@
 #include "Common_3/Resources/AnimationSystem/Animation/Animation.h"
 #include "Common_3/Resources/AnimationSystem/Animation/Clip.h"
 #include "Common_3/Resources/AnimationSystem/Animation/ClipController.h"
+#include "Common_3/Resources/AnimationSystem/Animation/ClipMask.h"
 #include "Common_3/Resources/AnimationSystem/Animation/Rig.h"
 #include "Common_3/Utilities/Interfaces/ILog.h"
 #include "Common_3/Utilities/Math/MathTypes.h"
 
+#include "CamadasDeClipes.h"
 #include "TabelaDeRecursos.h"
-#include "TransicaoDeClipes.h"
 
 namespace forgeanim {
 
@@ -63,7 +64,9 @@ struct Ator
     AnimatedObject    objeto;
     Animation         animacao;
     ClipController    controles[kMaxFaixas];
-    TransicaoDeClipes transicao;
+    CamadasDeClipes   pesos;
+    uint32_t          junta = kInvalido; // onde a camada comeca; sem ela, nao ha mascaras
+    ClipMask          mascaras[kMaxFaixas];
 };
 
 inline Rig              gRigs[kMaxRigs];
@@ -92,8 +95,38 @@ inline void aplicarPesos(Ator& a)
 {
     for (uint32_t i = 0; i < a.faixas; ++i)
     {
-        a.controles[i].mWeight = a.transicao.peso(i);
+        const float resto = a.pesos.pesoNoResto(i);
+        if (a.junta == kInvalido)
+        {
+            a.controles[i].mWeight = resto;
+            continue;
+        }
+        // O peso do clipe e o maior dos dois: com zero ele nem e amostrado. A mascara diz que
+        // parte disso vale em cada osso.
+        const float camada = a.pesos.pesoNaCamada(i);
+        const float maior = resto > camada ? resto : camada;
+        a.controles[i].mWeight = maior;
+        if (maior > 0.0f)
+        {
+            for (Vector4& quatroJuntas : a.mascaras[i].GetJointWeights())
+            {
+                quatroJuntas = Vector4(resto / maior);
+            }
+            // O comentario dela diz que zera os outros ossos. Nao zera, e e do que se precisa.
+            a.mascaras[i].SetAllChildrenOf((int32_t)a.junta, camada / maior);
+        }
     }
+}
+
+/// Um clipe que volta comeca do inicio. Um laco que ainda estava saindo de cena continua de onde
+/// esta: rebobina-lo enquanto ele tem peso daria um salto.
+inline void recomecar(Ator& a, const uint32_t faixa, const bool laco)
+{
+    if (!laco || a.pesos.parada(faixa))
+    {
+        a.controles[faixa].SetTimeRatio(0.0f);
+    }
+    a.controles[faixa].mLoop = laco;
 }
 
 inline bool amostrar(Ator& a, const float dt)
@@ -122,7 +155,12 @@ inline void soltar(Ator& a)
     for (uint32_t i = 0; i < a.faixas; ++i)
     {
         gVagasDeClipe.largar(a.clipes[i]);
+        if (a.junta != kInvalido)
+        {
+            a.mascaras[i].Exit();
+        }
     }
+    a.junta = kInvalido;
     a.faixas = 0;
 }
 
@@ -270,7 +308,7 @@ inline bool unloadClip(const ClipHandle h)
     AnimationDesc desc = {};
     desc.mRig = detalhe::rig(rig);
     desc.mNumLayers = quantos;
-    desc.mBlendType = BlendType::MANUAL; // os pesos sao da TransicaoDeClipes
+    desc.mBlendType = BlendType::MANUAL; // os pesos sao das CamadasDeClipes
     for (uint32_t i = 0; i < quantos; ++i)
     {
         Clip& clipe = *detalhe::clipe(clipes[i]);
@@ -284,7 +322,7 @@ inline bool unloadClip(const ClipHandle h)
     a.animacao.Initialize(desc);
     a.animacao.mAutoSetBlendParams = false;
     a.objeto.Initialize(desc.mRig, &a.animacao);
-    a.transicao.iniciar(quantos, 0);
+    a.pesos.iniciar(quantos, 0);
     detalhe::amostrar(a, 0.0f);
 
     return h;
@@ -308,24 +346,92 @@ inline void play(const ActorHandle h, const uint32_t faixa, const float transica
     {
         return;
     }
-    if (laco && a->transicao.alvo() == faixa && a->controles[faixa].mLoop)
+    if (laco && a->pesos.alvoDoCorpo() == faixa && a->controles[faixa].mLoop)
     {
         // Ja e ela. So falta honrar o "na hora" de quem interrompe um fade.
         if (transicao <= 0.0f)
         {
-            a->transicao.irPara(faixa, 0.0f);
+            a->pesos.irPara(faixa, 0.0f);
         }
         return;
     }
-    ClipController& controle = a->controles[faixa];
-    // Um laco que ainda estava saindo de cena continua de onde esta; rebobina-lo
-    // enquanto ele tem peso daria um salto.
-    if (!laco || a->transicao.peso(faixa) == 0.0f)
+    detalhe::recomecar(*a, faixa, laco);
+    a->pesos.irPara(faixa, transicao);
+}
+
+// EXPERIMENTAL (task 41), daqui ate o `setSpeed`: um corpo que faz duas coisas.
+//
+//     forgeanim::setLayer(ator, forgeanim::findJoint(rig, "tronco")); // uma vez
+//     forgeanim::play(ator, kAndando);                                // as pernas
+//     forgeanim::playLayer(ator, kGolpe, 0.05f, false);               // do tronco para cima
+//     forgeanim::stopLayer(ator, 0.12f);                              // o golpe acabou
+
+/// O ator ganha uma camada: `junta` e tudo o que sai dela. Uma por ator. Vazia, nada muda.
+inline bool setLayer(const ActorHandle h, const uint32_t junta)
+{
+    detalhe::Ator* a = detalhe::ator(h);
+    if (a == NULL || junta >= a->objeto.mRig->mNumJoints)
     {
-        controle.SetTimeRatio(0.0f);
+        ++detalhe::gFalhas;
+        LOGF(eERROR, "[forgeanim] setLayer com ator ou junta invalida");
+        return false;
     }
-    controle.mLoop = laco;
-    a->transicao.irPara(faixa, transicao);
+    if (a->junta == kInvalido)
+    {
+        for (uint32_t i = 0; i < a->faixas; ++i)
+        {
+            a->mascaras[i].Initialize(a->objeto.mRig);
+            a->animacao.mClipMasks[i] = &a->mascaras[i];
+        }
+    }
+    a->junta = junta;
+    return true;
+}
+
+/// A camada passa a tocar `faixa`. As regras sao as do `play`, e quem nao tem camada e ignorado.
+///
+/// O tempo de um clipe e um so: a mesma faixa no corpo e na camada toca junto nos dois.
+inline void playLayer(const ActorHandle h, const uint32_t faixa, const float transicao = 0.2f, const bool laco = true)
+{
+    detalhe::Ator* a = detalhe::ator(h);
+    if (a == NULL || a->junta == kInvalido || faixa >= a->faixas)
+    {
+        return;
+    }
+    if (!laco || a->pesos.alvoDaCamada() != faixa || !a->controles[faixa].mLoop || a->pesos.forca() == 0.0f)
+    {
+        detalhe::recomecar(*a, faixa, laco);
+        a->pesos.porCima(faixa, transicao);
+    }
+}
+
+/// Os ossos da camada voltam ao que o corpo toca. Pode ser a cada quadro.
+inline void stopLayer(const ActorHandle h, const float transicao = 0.2f)
+{
+    if (detalhe::Ator* a = detalhe::ator(h))
+    {
+        a->pesos.tirarDeCima(transicao);
+    }
+}
+
+/// Quanto a camada toma tambem do resto do corpo: 0, nada; 1, ela e o corpo inteiro. E como um
+/// golpe usa as pernas de quem esta parado, e as larga quando ele anda. Pode ser a cada quadro.
+inline void spreadLayer(const ActorHandle h, const float quanto, const float transicao = 0.2f)
+{
+    if (detalhe::Ator* a = detalhe::ator(h))
+    {
+        a->pesos.espalhar(quanto, transicao);
+    }
+}
+
+/// O ritmo de uma faixa so: 1 e o do Blender. O passo acelera, e o golpe nao.
+inline void setSpeed(const ActorHandle h, const uint32_t faixa, const float ritmo)
+{
+    detalhe::Ator* a = detalhe::ator(h);
+    if (a != NULL && faixa < a->faixas)
+    {
+        a->controles[faixa].mPlaybackSpeed = ritmo;
+    }
 }
 
 /// Avanca o ator e recalcula a pose. Uma vez por quadro.
@@ -333,7 +439,7 @@ inline void update(const ActorHandle h, const float dt)
 {
     if (detalhe::Ator* a = detalhe::ator(h))
     {
-        a->transicao.avancar(dt);
+        a->pesos.avancar(dt);
         detalhe::amostrar(*a, dt);
     }
 }
@@ -346,7 +452,7 @@ inline void setTime(const ActorHandle h, const float segundos)
 {
     if (detalhe::Ator* a = detalhe::ator(h))
     {
-        ClipController& controle = a->controles[a->transicao.alvo()];
+        ClipController& controle = a->controles[a->pesos.alvoDoCorpo()];
         controle.SetTimeRatio(segundos / controle.mDuration);
         detalhe::amostrar(*a, 0.0f);
     }
@@ -360,15 +466,22 @@ inline void setTime(const ActorHandle h, const float segundos)
     {
         return 0.0f;
     }
-    const ClipController& controle = a->controles[a->transicao.alvo()];
+    const ClipController& controle = a->controles[a->pesos.alvoDoCorpo()];
     return controle.mTimeRatio * controle.mDuration;
 }
 
-/// O peso de uma faixa na pose atual, em [0, 1].
+/// O peso de uma faixa na pose atual, em [0, 1], nos ossos fora da camada.
 [[nodiscard]] inline float weight(const ActorHandle h, const uint32_t faixa)
 {
     const detalhe::Ator* a = detalhe::ator(h);
-    return a ? a->transicao.peso(faixa) : 0.0f;
+    return a ? a->pesos.pesoNoResto(faixa) : 0.0f;
+}
+
+/// E nos ossos da camada. De conferencia, como o `weight`.
+[[nodiscard]] inline float layerWeight(const ActorHandle h, const uint32_t faixa)
+{
+    const detalhe::Ator* a = detalhe::ator(h);
+    return a ? a->pesos.pesoNaCamada(faixa) : 0.0f;
 }
 
 /// As matrizes das juntas em espaco de MODELO. Valem ate o proximo `update`.

@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.42.1)
+## Conteudo (0.43.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,15 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.43.0
+
+Um corpo que faz duas coisas (task 41, EXPERIMENTAL). Quem nao usa camada nao muda nada.
+
+- **`setLayer`, `playLayer`, `stopLayer`**: um osso, e tudo o que sai dele, toca outro clipe por
+  cima do que o corpo toca.
+- **`spreadLayer`**: quanto a camada toma tambem do resto do corpo.
+- **`setSpeed`**: o ritmo de um clipe so. O `dt` do `update` acelera todos.
 
 ### Novo na 0.42.1
 
