@@ -25,6 +25,7 @@
 #include "Common_3/Utilities/Math/MathTypes.h"
 
 #include "ForgeMeshCena.h"
+#include "ForgeMistura.h"
 
 #include "Common_3/Graphics/FSL/defaults.h"
 
@@ -114,15 +115,7 @@ inline void carregar(Renderer* renderer, const ReloadDesc* reloadDesc, const Tin
         z.mDepthWrite = false;
         z.mDepthFunc = CMP_LEQUAL;
 
-        BlendStateDesc blend = {};
-        blend.mSrcFactors[0] = BC_ONE; // a cor ja vem multiplicada
-        blend.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-        blend.mSrcAlphaFactors[0] = BC_ZERO;
-        blend.mDstAlphaFactors[0] = BC_ONE;
-        blend.mBlendModes[0] = BM_ADD;
-        blend.mBlendAlphaModes[0] = BM_ADD;
-        blend.mColorWriteMasks[0] = COLOR_MASK_ALL;
-        blend.mRenderTargetMask = BLEND_STATE_TARGET_0;
+        BlendStateDesc blend = forgemistura::porCima(BC_ONE); // a cor ja vem multiplicada
 
         PipelineDesc desc = {};
         desc.mType = PIPELINE_TYPE_GRAPHICS;

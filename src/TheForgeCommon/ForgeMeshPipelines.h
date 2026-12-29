@@ -150,15 +150,7 @@ inline void criarConjuntoDosMateriais()
 /// `desc` e a do opaco, por COPIA: o que muda aqui nao volta para ela.
 inline void criarPipelineTransparente(PipelineDesc desc, const uint32_t variante)
 {
-    BlendStateDesc blend = {};
-    blend.mSrcFactors[0] = BC_SRC_ALPHA;
-    blend.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-    blend.mSrcAlphaFactors[0] = BC_ZERO;
-    blend.mDstAlphaFactors[0] = BC_ONE;
-    blend.mBlendModes[0] = BM_ADD;
-    blend.mBlendAlphaModes[0] = BM_ADD;
-    blend.mColorWriteMasks[0] = COLOR_MASK_ALL;
-    blend.mRenderTargetMask = BLEND_STATE_TARGET_0;
+    BlendStateDesc blend = forgemistura::porCima();
     DepthStateDesc soLeitura = *desc.mGraphicsDesc.pDepthState;
     soLeitura.mDepthWrite = false;
     desc.mGraphicsDesc.pBlendState = &blend;

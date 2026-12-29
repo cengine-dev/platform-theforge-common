@@ -33,7 +33,7 @@
 // iluminacao dele era um conjunto de numeros ajustados a mao dentro do laco de
 // desenho de um corpo so.
 //
-// Uma direcional mais uma ambiente, e nao um sistema de luzes: quantas luzes
+// Uma direcional, uma ambiente e poucas pontuais, e nao um sistema de luzes: quantas luzes
 // uma cena tem e decisao de JOGO, e o casco nao opina sobre isso.
 //
 // ## Duas regras que ele NAO compartilha com os irmaos 2D
@@ -198,17 +198,7 @@ inline void setLight(const DirectionalLight& luz)
     }
 }
 
-/// A luz ambiente da cena. Vale ate a proxima chamada.
-inline void setAmbient(const Ambient& ambiente)
-{
-    if (detalhe::gEnabled)
-    {
-        detalhe::gCeu = ambiente;
-        detalhe::gChao = ambiente;
-    }
-}
-
-/// A ambiente com duas cores: a que vem do ceu e a que volta do chao (task 45, EXPERIMENTAL). Uma
+/// A ambiente com duas cores: a que vem do ceu e a que volta do chao (task 45). Uma
 /// face para cima recebe a do ceu, uma para baixo a do chao, e uma de pe, metade de cada.
 ///
 /// E o que distingue as faces na SOMBRA, onde uma cor so deixa todas iguais. Vale ate a proxima
@@ -221,6 +211,9 @@ inline void setAmbient(const Ambient& ceu, const Ambient& chao)
         detalhe::gChao = chao;
     }
 }
+
+/// A luz ambiente da cena, de uma cor so. Vale ate a proxima chamada.
+inline void setAmbient(const Ambient& ambiente) { setAmbient(ambiente, ambiente); }
 
 /// Acende uma luz pontual NESTE quadro (task 27). Como o `draw`: chamar todo quadro, antes do primeiro texto.
 ///
@@ -260,7 +253,7 @@ inline void setTone(const Tone& tom)
     }
 }
 
-/// O brilho em volta da luz forte (task 44, EXPERIMENTAL). Vale ate a proxima chamada, e so com
+/// O brilho em volta da luz forte (task 44). Vale ate a proxima chamada, e so com
 /// `mesh.halo` na desc.
 inline void setHalo(const Halo& halo)
 {

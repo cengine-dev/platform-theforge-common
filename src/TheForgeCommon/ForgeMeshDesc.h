@@ -74,14 +74,14 @@ struct MeshBatcherDesc
     uint32_t maxBillboards = 0;
 
     /// A luz da cena pode passar de 1 sem ser cortada, e o `setTone` diz como ela chega a tela
-    /// (task 43, EXPERIMENTAL). **Nao e a tela HDR** dos monitores.
+    /// (task 43). **Nao e a tela HDR** dos monitores.
     ///
     /// Custa uma imagem do tamanho da janela, com 8 bytes por ponto, e uma passada por ela a cada
     /// quadro. Desligado, nada disso existe e a cena se desenha direto na tela.
     bool hdr = false;
 
-    /// O que passa do teto da tela ganha um brilho em volta, e o `setHalo` o ajusta (task 44,
-    /// EXPERIMENTAL). Liga o `hdr` junto: sem ele nada passa do teto.
+    /// O que passa do teto da tela ganha um brilho em volta, e o `setHalo` o ajusta (task 44).
+    /// Liga o `hdr` junto: sem ele nada passa do teto.
     ///
     /// Custa mais um terco da imagem do `hdr`, e nove passadas em imagens menores que a janela.
     bool halo = false;

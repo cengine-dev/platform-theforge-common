@@ -149,15 +149,7 @@ inline void criarShadersDoHalo()
 
 inline void criarPipelinesDoHalo()
 {
-    BlendStateDesc mistura = {};
-    mistura.mSrcFactors[0] = BC_SRC_ALPHA;
-    mistura.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-    mistura.mSrcAlphaFactors[0] = BC_ZERO;
-    mistura.mDstAlphaFactors[0] = BC_ONE;
-    mistura.mBlendModes[0] = BM_ADD;
-    mistura.mBlendAlphaModes[0] = BM_ADD;
-    mistura.mColorWriteMasks[0] = COLOR_MASK_ALL;
-    mistura.mRenderTargetMask = BLEND_STATE_TARGET_0;
+    BlendStateDesc mistura = forgemistura::porCima();
     for (uint32_t i = 0; i < kShadersDoHalo; ++i)
     {
         PipelineDesc desc = {};

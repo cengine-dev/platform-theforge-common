@@ -18,7 +18,13 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.47.0)
+## Fichas de uso
+
+Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa e quando nao usar:
+
+- [Luz e cor](docs/luz-e-cor.md): a luz forte, o halo, o ceu e o chao, e o tempo da placa de video
+
+## Conteudo (0.47.1)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +39,15 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.47.1
+
+A revisao que fecha o ciclo da luz.
+
+- **Deixa de ser EXPERIMENTAL** o que a arena usa: `mesh.hdr`, `mesh.halo`, `setHalo` e o
+  `setAmbient` de duas cores.
+- **Continua**: `setTone`. A arena ficou com o padrao dele, e so a cena 16 do `diorama` o ajusta.
+- **`docs/luz-e-cor.md`**: a primeira ficha de uso.
 
 ### Novo na 0.47.0
 
