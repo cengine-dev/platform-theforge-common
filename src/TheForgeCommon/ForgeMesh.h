@@ -110,6 +110,7 @@ inline void exit()
     {
         return;
     }
+    detalhe::soltarCena();
     // As malhas sao liberadas aqui: quem chamou `loadMesh` durante a carga da
     // cena nao tem como saber a ordem de teardown do casco, e vazar Geometry no
     // fim do processo esconderia vazamento de verdade em ferramenta de leak.
@@ -230,6 +231,16 @@ inline void setShadow(const AreaDeSombra& area)
             detalhe::gSombraDesligadaLogado = true;
         }
         detalhe::gAreaDeSombra = area;
+    }
+}
+
+/// Como a luz vira cor na tela (task 43, EXPERIMENTAL). Vale ate a proxima chamada, e so com
+/// `mesh.hdr` na desc.
+inline void setTone(const Tone& tom)
+{
+    if (detalhe::gEnabled)
+    {
+        detalhe::gTom = tom;
     }
 }
 

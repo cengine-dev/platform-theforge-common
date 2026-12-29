@@ -49,6 +49,7 @@ The Forge usado pelos jogos de estudo.
 | 40 | [O som tem lugar](40-o-som-tem-lugar.md) | **done** (0.42.0) | Plataforma |
 | 41 | [Um corpo que faz duas coisas](41-um-corpo-duas-coisas.md) | **done** (0.43.0) | Animação |
 | 42 | [O tronco se vira](42-o-tronco-se-vira.md) | **done** (0.44.0) | Animação |
+| 43 | [A luz forte não é cortada](43-a-luz-forte.md) | **done** (0.45.0) | Plataforma / 3D |
 
 ## As tres tasks de DIVIDA (15-17), registradas em 2026-09-06
 

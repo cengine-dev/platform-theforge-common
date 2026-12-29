@@ -48,6 +48,18 @@ struct PointLight
 /// aparecem, e `Stats::luzesDeFora` conta o resto.
 inline constexpr uint32_t kMaxLuzesPontuais = 8;
 
+/// Como a luz da cena vira cor na tela, com `mesh.hdr` ligado (task 43).
+///
+/// O padrao so mexe no que passa de `knee`: as cores comuns saem como sairiam sem ele.
+struct Tone
+{
+    /// Multiplica toda a luz, como a abertura de uma camera.
+    float exposure = 1.0f;
+    /// Onde a compressao comeca, de 0 a 1. Menor suaviza mais cedo, e escurece os tons claros
+    /// comuns. **Em 1 nada se comprime:** o que passa e cortado, como sem `hdr`.
+    float knee = 0.8f;
+};
+
 /// Um circulo macio virado para a camera (task 26).
 struct Billboard
 {

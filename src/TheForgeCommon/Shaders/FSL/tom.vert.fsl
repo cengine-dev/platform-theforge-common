@@ -1,0 +1,15 @@
+// Um triangulo que cobre a tela inteira, sem vertices de verdade.
+
+STRUCT(VSOutput)
+{
+    DATA(float4, Position, SV_Position);
+};
+
+ROOT_SIGNATURE(DefaultRootSignature)
+VSOutput VS_MAIN(SV_VertexID(uint) vertice)
+{
+    INIT_MAIN;
+    VSOutput Out;
+    Out.Position = float4(vertice == 2u ? 3.0f : -1.0f, vertice == 0u ? -3.0f : 1.0f, 0.0f, 1.0f);
+    RETURN(Out);
+}

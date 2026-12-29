@@ -1,0 +1,28 @@
+// A cena, que guarda luz acima de 1, vai para a tela, que so mostra ate 1 (task 43).
+
+#include "tom.srt.h"
+#include "../../CurvaDeTom.h"
+
+STRUCT(PSInput)
+{
+    DATA(float4, Position, SV_Position);
+};
+
+ROOT_SIGNATURE(DefaultRootSignature)
+float4 PS_MAIN(PSInput In)
+{
+    INIT_MAIN;
+    // Ponto a ponto: as duas imagens tem o mesmo tamanho.
+    float3 cor = LoadTex2D(gCena, 0, int2(In.Position.xy), 0).rgb * gTom.ajuste.x;
+    float  joelho = gTom.ajuste.y;
+    if (joelho < 1.0f)
+    {
+        float pico = max(cor.r, max(cor.g, cor.b));
+        if (pico > joelho)
+        {
+            float novo = comprimirTom(pico, joelho);
+            cor = lerp(cor * (novo / pico), float3(novo, novo, novo), clarearTom(pico - novo));
+        }
+    }
+    RETURN(float4(saturate(cor), 1.0f));
+}

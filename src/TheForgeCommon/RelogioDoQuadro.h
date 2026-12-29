@@ -44,6 +44,13 @@ struct Quadro
     double   processador = 0.0;
 };
 
+/// Quanto a placa de video levou para desenhar, em ms (ver `RelogioDaPlaca.h`). Zero em quem nao mede.
+struct Desenho
+{
+    double quadro = 0.0; ///< tudo
+    double tela = 0.0;   ///< dentro dele, levar a cena para a tela
+};
+
 struct Resumo
 {
     uint32_t quadros = 0;
@@ -51,6 +58,8 @@ struct Resumo
     double   media = 0.0;
     double   pior = 0.0;
     uint32_t qualFoiOPior = 0;
+    Desenho  desenho;     ///< a media
+    Desenho  piorDesenho; ///< o maior de cada um, que podem ser de quadros diferentes
 };
 
 /// Os tempos entram em ms, contados de um ponto qualquer.
@@ -89,12 +98,30 @@ public:
         m_ultimo = agora;
     }
 
+    /// A placa responde dois quadros depois: esta medida nao e do quadro em andamento.
+    void desenhou(const Desenho& d)
+    {
+        m_ultimoDesenho = d;
+        m_somaDosDesenhos.quadro += d.quadro;
+        m_somaDosDesenhos.tela += d.tela;
+        ++m_desenhos;
+        m_resumo.piorDesenho.quadro = d.quadro > m_resumo.piorDesenho.quadro ? d.quadro : m_resumo.piorDesenho.quadro;
+        m_resumo.piorDesenho.tela = d.tela > m_resumo.piorDesenho.tela ? d.tela : m_resumo.piorDesenho.tela;
+    }
+    [[nodiscard]] const Desenho& ultimoDesenho() const { return m_ultimoDesenho; }
+
     /// O resumo ate aqui, e comeca outro. O quadro em andamento nao entra em nenhum dos dois:
     /// quem chama no fim de uma carga nao quer a carga na conta.
     Resumo tirar()
     {
         Resumo pronto = m_resumo;
         pronto.media = pronto.quadros > 0 ? m_soma / pronto.quadros : 0.0;
+        if (m_desenhos > 0)
+        {
+            pronto.desenho = { m_somaDosDesenhos.quadro / m_desenhos, m_somaDosDesenhos.tela / m_desenhos };
+        }
+        m_somaDosDesenhos = {};
+        m_desenhos = 0;
         m_resumo = {};
         m_soma = 0.0;
         m_conta = false;
@@ -108,6 +135,9 @@ private:
     double m_inicio = 0.0;
     double m_ultimo = 0.0;
     double m_processador = 0.0;
+    Desenho  m_ultimoDesenho;
+    Desenho  m_somaDosDesenhos;
+    uint32_t m_desenhos = 0;
     bool   m_conta = false; ///< o quadro em andamento
 };
 

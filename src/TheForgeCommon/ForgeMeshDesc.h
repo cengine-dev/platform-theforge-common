@@ -73,6 +73,13 @@ struct MeshBatcherDesc
     /// Quantos billboards (particulas) cabem num quadro (task 26). Zero desliga.
     uint32_t maxBillboards = 0;
 
+    /// A luz da cena pode passar de 1 sem ser cortada, e o `setTone` diz como ela chega a tela
+    /// (task 43, EXPERIMENTAL). **Nao e a tela HDR** dos monitores.
+    ///
+    /// Custa uma imagem do tamanho da janela, com 8 bytes por ponto, e uma passada por ela a cada
+    /// quadro. Desligado, nada disso existe e a cena se desenha direto na tela.
+    bool hdr = false;
+
     /// Frames in flight do casco. Preenchido pelo casco, nao pelo jogo.
     uint32_t frameCount = 2;
 };

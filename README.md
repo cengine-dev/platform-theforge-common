@@ -18,7 +18,7 @@ Separar responsabilidades entre os projetos:
 - jogos (`8puzzle`, `spaceinvaders`, `asteroids`, ...): dominio, regras,
   cenas concretas e assets de cada jogo.
 
-## Conteudo (0.44.1)
+## Conteudo (0.45.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -33,6 +33,16 @@ Separar responsabilidades entre os projetos:
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.45.0
+
+A luz forte deixa de ser cortada (task 43, EXPERIMENTAL). Quem nao liga nao muda nada.
+
+- **`mesh.hdr` na desc**: a cena 3D guarda luz acima de 1 ate a hora de ir para a tela.
+- **`forgemesh::setTone`**: a exposicao, e onde a compressao comeca. O padrao so toca no que
+  passa de 0,8.
+- **`RelogioDaPlaca.h`**: quanto a placa de video leva por quadro, no `Resumo` do
+  `forgetempo::relogio()`. Anda sozinho em quem usa a ponte 3D.
 
 ### Novo na 0.44.1
 

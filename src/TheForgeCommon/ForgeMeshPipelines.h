@@ -7,6 +7,7 @@
 
 #include "ForgeMeshRecursos.h"
 #include "ForgeMeshSombra.h"
+#include "ForgeMeshTom.h"
 
 namespace forgemesh {
 
@@ -262,15 +263,25 @@ inline void load(const ReloadDesc* reloadDesc, const TinyImageFormat colorFormat
         detalhe::criarConjuntoDoQuadro();
         detalhe::criarConjuntoDosObjetos();
         detalhe::criarConjuntoDosMateriais();
+        if (detalhe::gDesc.hdr)
+        {
+            detalhe::criarShaderDoTom();
+        }
     }
+    // Onde as malhas se desenham: a imagem da cena, ou a tela.
+    const TinyImageFormat daCena = detalhe::gDesc.hdr ? detalhe::kFormatoDaCena : colorFormat;
     if (reloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
     {
-        detalhe::criarPipelines({ .colorFormat = colorFormat,
+        if (detalhe::gDesc.hdr)
+        {
+            detalhe::criarPipelineDoTom(colorFormat, sampleCount, sampleQuality);
+        }
+        detalhe::criarPipelines({ .colorFormat = daCena,
                                   .depthFormat = depthFormat,
                                   .sampleCount = sampleCount,
                                   .sampleQuality = sampleQuality });
     }
-    forgebillboard::carregar(detalhe::gRenderer, reloadDesc, colorFormat, sampleCount, sampleQuality, depthFormat);
+    forgebillboard::carregar(detalhe::gRenderer, reloadDesc, daCena, sampleCount, sampleQuality, depthFormat);
 }
 
 inline void unload(const ReloadDesc* reloadDesc)
@@ -282,6 +293,7 @@ inline void unload(const ReloadDesc* reloadDesc)
 
     if (reloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
     {
+        detalhe::soltarPipelineDoTom();
         for (auto* grupo : { &detalhe::gPipelines, &detalhe::gTransparentes, &detalhe::gPipelinesDeSombra })
         {
             for (Pipeline*& pipeline : *grupo)
@@ -298,6 +310,7 @@ inline void unload(const ReloadDesc* reloadDesc)
 
     if (reloadDesc->mType & RELOAD_TYPE_SHADER)
     {
+        detalhe::soltarShaderDoTom();
         detalhe::liberarConstantBuffers(detalhe::gCbDoQuadro, detalhe::gDesc.frameCount);
         detalhe::liberarConstantBuffers(detalhe::gBufDeJuntas, detalhe::gDesc.frameCount);
         detalhe::liberarConstantBuffers(detalhe::gCbDoObjeto, detalhe::gDesc.frameCount);

@@ -156,6 +156,13 @@ void enterOverlay();
 /// mapa de sombra do `forgemesh`.
 void returnToScene();
 
+/// A cena se desenha numa imagem a parte, e nao na tela. Chamado pelo casco logo depois do
+/// `beginFrame`. No `enterOverlay` o alvo passa a ser a `tela`, e `levar` copia a cena para ela.
+void drawSceneApart(RenderTarget* tela, void (*levar)());
+
+/// true enquanto a cena deste quadro ainda nao chegou a tela.
+[[nodiscard]] bool sceneIsApart();
+
 /// true depois que o quadro trocou para o passe de overlay.
 [[nodiscard]] bool inOverlay();
 
@@ -198,6 +205,10 @@ inline RenderTarget* gColor = NULL;
 inline RenderTarget* gDepth = NULL;
 inline bool          gInOverlay = false;
 
+// So quando a cena se desenha a parte (ver `drawSceneApart`).
+inline RenderTarget* gTela = NULL;
+inline void (*gLevarParaATela)() = NULL;
+
 inline ClearValue gCorDeFundo = {};
 inline bool       gTemCorDeFundo = false;
 
@@ -232,6 +243,14 @@ inline void beginFrame(Cmd* cmd, const Target& target, const uint32_t frameIndex
     detalhe::gDepth = depth;
     detalhe::gInOverlay = false;
 }
+
+inline void drawSceneApart(RenderTarget* tela, void (*const levar)())
+{
+    detalhe::gTela = tela;
+    detalhe::gLevarParaATela = levar;
+}
+
+inline bool sceneIsApart() { return detalhe::gTela != NULL && !detalhe::gInOverlay; }
 
 inline void setClearColor(const float r, const float g, const float b)
 {
@@ -296,6 +315,13 @@ inline void enterOverlay()
         detalhe::gBeforeOverlay();
     }
     detalhe::gInOverlay = true;
+    if (detalhe::gTela != NULL)
+    {
+        detalhe::gColor = detalhe::gTela;
+        detalhe::gTarget.colorFormat = detalhe::gTela->mFormat;
+        detalhe::gLevarParaATela(); // e ele liga a tela
+        return;
+    }
     detalhe::ligarAlvos(NULL);
 }
 
@@ -303,6 +329,7 @@ inline void returnToScene() { detalhe::ligarAlvos(detalhe::gDepth); }
 
 inline void endFrame()
 {
+    detalhe::gTela = NULL;
     detalhe::gCmd = NULL;
     detalhe::gColor = NULL;
     detalhe::gDepth = NULL;
@@ -315,6 +342,7 @@ inline void endFrame()
 
 inline void unpublish()
 {
+    detalhe::gTela = NULL;
     detalhe::gCmd = NULL;
     detalhe::gColor = NULL;
     detalhe::gDepth = NULL;

@@ -49,3 +49,11 @@
 #frag mesh.frag
 #include "mesh.frag.fsl"
 #end
+
+#vert tom.vert
+#include "tom.vert.fsl"
+#end
+
+#frag tom.frag
+#include "tom.frag.fsl"
+#end

@@ -17,6 +17,7 @@
 #include "ForgeSkeletonDesc.h"
 #include "ForgeSpriteUi.h"
 #include "ForgeUi.h"
+#include "RelogioDaPlaca.h"
 #include "RelogioDoQuadro.h"
 
 // A ponte 3D so existe para quem ligou `TheForgeCommon3D` (0.33.0): ela usa a
@@ -37,6 +38,11 @@ static void begin(Cmd*, uint32_t) {}
 static void end() {}
 static void unload(const ReloadDesc*) {}
 static void exit() {}
+static bool resizeScene(uint32_t, uint32_t, const float (&)[4]) { return true; }
+static RenderTarget* openScene(Cmd*) { return NULL; }
+namespace detalhe {
+static void levarParaATela() {}
+} // namespace detalhe
 } // namespace forgemesh
 #endif
 
@@ -577,6 +583,10 @@ bool TheForgeWindowManager::initGraphics()
     forgeline::init(pRenderer, m_desc.lines);
     forgemesh::init(pRenderer, m_desc.mesh);
     forgeskeleton::init(pRenderer, m_desc.skeleton);
+    if (m_desc.mesh.enabled)
+    {
+        forgetempo::placa().iniciar(pRenderer, pGraphicsQueue, kDataBufferCount);
+    }
 
     // fontes: o contexto fontstash ja existe (platformInitFontSystem no
     // init()); aqui entram a fonte e os recursos de GPU do sistema
@@ -601,6 +611,11 @@ bool TheForgeWindowManager::initGraphics()
     if (gDepthEnabled && !pDepthBuffer)
     {
         LOGF(eERROR, "[wm] depth buffer %dx%d falhou", m_width, m_height);
+        return false;
+    }
+    if (!forgemesh::resizeScene((uint32_t)m_width, (uint32_t)m_height, gClearColor))
+    {
+        LOGF(eERROR, "[wm] imagem da cena %dx%d falhou", m_width, m_height);
         return false;
     }
 
@@ -665,6 +680,11 @@ void TheForgeWindowManager::applyPendingResize()
         LOGF(eERROR, "[wm] recriar depth buffer %dx%d falhou", m_width, m_height);
         exit(EXIT_FAILURE);
     }
+    if (!forgemesh::resizeScene((uint32_t)m_width, (uint32_t)m_height, gClearColor))
+    {
+        LOGF(eERROR, "[wm] recriar imagem da cena %dx%d falhou", m_width, m_height);
+        exit(EXIT_FAILURE);
+    }
     loadGameFontSystem(m_width, m_height, RELOAD_TYPE_RESIZE);
     waitForAllResourceLoads();
 
@@ -703,13 +723,18 @@ void TheForgeWindowManager::update()
 
     gFrameCmd = gFrameElem.pCmds[0];
     beginCmd(gFrameCmd);
+    forgetempo::placa().abrir(gFrameCmd, gFrameIndex);
 
     RenderTargetBarrier barrier = { pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
     cmdResourceBarrier(gFrameCmd, 0, NULL, 0, NULL, 1, &barrier);
 
+    // Com `mesh.hdr` a cena se desenha a parte, e so vai para a tela no fim dela.
+    RenderTarget* const pCena = forgemesh::openScene(gFrameCmd);
+    RenderTarget* const pAlvo = pCena ? pCena : pRenderTarget;
+
     BindRenderTargetsDesc bindRenderTargets = {};
     bindRenderTargets.mRenderTargetCount = 1;
-    bindRenderTargets.mRenderTargets[0] = { pRenderTarget, LOAD_ACTION_CLEAR };
+    bindRenderTargets.mRenderTargets[0] = { pAlvo, LOAD_ACTION_CLEAR };
     // Sem pedido, vale a cor com que o swapchain foi criado (a da desc).
     bindRenderTargets.mRenderTargets[0].mOverrideClearValue =
         forgeframe::takeClearColor(bindRenderTargets.mRenderTargets[0].mClearValue) ? 1 : 0;
@@ -724,13 +749,17 @@ void TheForgeWindowManager::update()
     // viewport posto: quem ler o `forgeframe` ja recebe um quadro em que da para
     // desenhar, e nao um meio-quadro.
     forgeframe::Target frameTarget = {};
-    frameTarget.colorFormat = pRenderTarget->mFormat;
+    frameTarget.colorFormat = pAlvo->mFormat;
     frameTarget.depthFormat = pDepthBuffer ? pDepthBuffer->mFormat : TinyImageFormat_UNDEFINED;
     frameTarget.sampleCount = pRenderTarget->mSampleCount;
     frameTarget.sampleQuality = pRenderTarget->mSampleQuality;
     frameTarget.width = pRenderTarget->mWidth;
     frameTarget.height = pRenderTarget->mHeight;
-    forgeframe::beginFrame(gFrameCmd, frameTarget, gFrameIndex, pRenderTarget, pDepthBuffer);
+    forgeframe::beginFrame(gFrameCmd, frameTarget, gFrameIndex, pAlvo, pDepthBuffer);
+    if (pCena)
+    {
+        forgeframe::drawSceneApart(pRenderTarget, forgemesh::detalhe::levarParaATela);
+    }
 
     forgesprite::begin(gFrameCmd, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, gFrameIndex);
     forgeline::begin(gFrameCmd, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, gFrameIndex);
@@ -747,6 +776,10 @@ void TheForgeWindowManager::present()
     // fecha o command buffer que as fases desenharam, submete e apresenta. Roda
     // inclusive no ultimo quadro.
     acabou(forgetempo::Parte::Jogo);
+    if (forgeframe::sceneIsApart())
+    {
+        forgeframe::enterOverlay(); // o quadro que nao teve texto: a cena ainda nao foi para a tela
+    }
     forgesprite::flush();
     forgeline::flush();
     forgemesh::end();
@@ -759,6 +792,7 @@ void TheForgeWindowManager::present()
     RenderTargetBarrier barrier = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
     cmdResourceBarrier(gFrameCmd, 0, NULL, 0, NULL, 1, &barrier);
 
+    forgetempo::placa().fechar(gFrameCmd);
     endCmd(gFrameCmd);
 
     FlushResourceUpdateDesc flushUpdateDesc = {};
@@ -813,6 +847,7 @@ void TheForgeWindowManager::cleanup()
     forgeskeleton::exit();
     forgeanim::exit(); // no-op se a cena nao carregou nada
 
+    forgetempo::placa().sair();
     removeGameDepthBuffer();
     removeSwapChain(pRenderer, pSwapChain);
     exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
