@@ -373,7 +373,7 @@ inline void play(const ActorHandle h, const uint32_t faixa, const float transica
     a->pesos.irPara(faixa, transicao);
 }
 
-// EXPERIMENTAL (tasks 41 e 42), daqui ate o `setSpeed`: um corpo que faz duas coisas.
+// Um corpo que faz duas coisas (tasks 41 e 42), daqui ate o `setSpeed`.
 //
 //     forgeanim::setLayer(ator, forgeanim::findJoint(rig, "tronco")); // uma vez
 //     forgeanim::play(ator, kAndando);                                // as pernas
