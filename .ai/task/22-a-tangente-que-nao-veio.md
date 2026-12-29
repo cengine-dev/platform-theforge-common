@@ -1,6 +1,8 @@
 # 22 - a tangente que nao veio: detectar atributo AUSENTE no `.bin`
 
-- **Status:** ABERTA — nasceu de uma correcao que se descobriu impossivel como escrita
+- **Status:** done em 2026-12-28, **fora do casco**: o `_exportar_cena.py` do `diorama` conhece a malha e o
+  material ao mesmo tempo, e recusa relevo em malha sem tangente. O carregador continua sem avisar: um
+  `.bin` que nao passe por essa ferramenta ainda pode sair errado
 - **Categoria:** Plataforma (conferencia de asset)
 - **Registrada em:** 2026-09-07, na revisao arquitetural (achado 3.13, metade nao resolvida)
 
