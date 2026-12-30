@@ -260,6 +260,9 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
     const Handle   h = detalhe::gVagasDeMalha.ocupar();
     const uint32_t vaga = TabelaDeRecursos::vagaDe(h);
     detalhe::gMalhas[vaga] = geometria;
+    detalhe::gNomesDeMalha[vaga] = binPath;
+    forgetrava::placa().nomear(geometria->pVertexBuffers[0]->mDx.pResource, binPath);
+    forgetrava::placa().nomear(geometria->pIndexBuffer->mDx.pResource, binPath);
     detalhe::gDadosDeSkin[vaga] = dados;
 
     // **O passo, CONFERIDO e nao so registrado.** Ele sai do LAYOUT pedido, e
@@ -355,6 +358,10 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
         {
             ++detalhe::gFalhas;
             LOGF(eERROR, "[forgemesh] textura '%s' nao carregou - fica o mapa padrao", caminho);
+        }
+        else
+        {
+            forgetrava::placa().nomear(textura->mDx.pResource, caminho);
         }
         return textura;
     };

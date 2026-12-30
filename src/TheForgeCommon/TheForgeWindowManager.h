@@ -102,6 +102,10 @@ struct TheForgeWindowDesc
     // ligado. O frameCount e preenchido pelo casco.
     forgeskeleton::SkeletonBatcherDesc skeleton = {};
 
+    // Se a placa de video parar de responder, o log diz em que desenho (ver `RegistroDaTrava.h`).
+    // Custa cerca de 0,0015 ms da placa por desenho.
+    bool registroDaTrava = false;
+
     // Cor de clear do swapchain (RGBA 0..1).
     float clearColor[4] = { 0.02f, 0.02f, 0.05f, 1.0f };
 };

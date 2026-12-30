@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 // The-Forge (o include path do projeto aponta para a raiz do The-Forge).
@@ -19,6 +20,7 @@
 #include "ForgeMatriz.h"
 #include "ForgeMeshCena.h"
 #include "ForgeMeshDesc.h"
+#include "ForgeTrava.h"
 #include "LuzesPontuais.h"
 #include "SombraDirecional.h"
 #include "TabelaDeRecursos.h"
@@ -220,6 +222,7 @@ inline Buffer** gBufDeJuntas = NULL;   // frameCount, com maxJuntas matrizes cad
 inline uint32_t gJuntasUsadas = 0;     // neste quadro
 
 inline Geometry** gMalhas = NULL;
+inline std::vector<std::string> gNomesDeMalha; // o arquivo de cada uma, para o registro da trava
 // So nas malhas animadas: a pose de repouso inversa e o mapa "junta da malha ->
 // junta do esqueleto". NULL numa malha simples, e e assim que se distingue.
 inline GeometryData** gDadosDeSkin = NULL;

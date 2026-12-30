@@ -74,6 +74,7 @@ inline void escreverQuadro(const bool comSombra, const mat4& daLuz)
 inline void executar(const Pedido& p, Pipeline* const* pipelines, const bool comMaterial)
 {
     Geometry* g = gMalhas[p.malha];
+    forgetrava::placa().objeto(gNomesDeMalha[p.malha]);
     cmdBindPipeline(gCmd, pipelines[p.variante]);
     cmdBindDescriptorSet(gCmd, gFrameIndex, gConjuntoDoQuadro);
     // Trocar o material de um objeto e trocar este indice -- **a geometria nao
@@ -108,6 +109,7 @@ inline void executarFila()
 
     if (comSombra)
     {
+        forgetrava::placa().trecho("sombra");
         abrirMapaDeSombra();
         for (const Pedido& p : gOpacosDoQuadro)
         {
@@ -117,6 +119,7 @@ inline void executarFila()
     }
     fecharMapaDeSombra();
 
+    forgetrava::placa().trecho("opacos");
     for (const Pedido& p : gOpacosDoQuadro)
     {
         executar(p, gPipelines, true);
@@ -128,12 +131,15 @@ inline void executarFila()
     std::stable_sort(gTransparentesDoQuadro.begin(), gTransparentesDoQuadro.end(),
                      [&distancia](const Pedido& a, const Pedido& b)
                      { return distancia(a) > distancia(b); });
+    forgetrava::placa().trecho("transparentes");
     for (const Pedido& p : gTransparentesDoQuadro)
     {
         executar(p, gTransparentes, true);
     }
 
+    forgetrava::placa().trecho("particulas");
     forgebillboard::desenharFila(gCmd, gFrameIndex, gViewProj, gConjuntoDoQuadro);
+    forgetrava::placa().trecho("textos e linhas");
 }
 
 /// O caminho unico dos dois desenhos. `juntas` NULL = pose de repouso.

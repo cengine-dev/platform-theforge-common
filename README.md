@@ -24,7 +24,7 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 
 - [Luz e cor](docs/luz-e-cor.md): a luz forte, o halo, o ceu e o chao, e o tempo da placa de video
 
-## Conteudo (0.47.1)
+## Conteudo (0.48.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -39,6 +39,15 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.48.0
+
+Se a placa de video parar, o log diz em que desenho (task 46, EXPERIMENTAL). Quem nao liga nao muda nada.
+
+- **`registroDaTrava` na desc**: a placa anota cada desenho que comeca e que termina, em memoria que
+  sobrevive a queda dela. Custa cerca de 0,2 ms da placa em 150 desenhos.
+- **`RegistroDaTrava.h`**: como ler o que ele escreve.
+- **`forgetrava::placa().pedirQueda()`**: simula a queda, para conferir.
 
 ### Novo na 0.47.1
 

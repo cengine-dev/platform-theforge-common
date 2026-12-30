@@ -99,6 +99,7 @@ inline void init(Renderer* renderer, const MeshBatcherDesc& desc)
 
     detalhe::gMalhas = (Geometry**)tf_calloc(desc.maxMeshes, sizeof(Geometry*));
     detalhe::gDadosDeSkin = (GeometryData**)tf_calloc(desc.maxMeshes, sizeof(GeometryData*));
+    detalhe::gNomesDeMalha.assign(desc.maxMeshes, {});
 
     detalhe::gTexturas = (Texture**)tf_calloc(desc.maxMaterials * 2u, sizeof(Texture*));
 }

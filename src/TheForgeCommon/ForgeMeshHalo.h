@@ -217,6 +217,7 @@ inline void passarHalo(const uint32_t passada, const uint32_t degrau, const Shad
 inline void espalharHalo(const float exposicao)
 {
     forgetempo::placa().comecar(gCmd, forgetempo::Trecho::Halo);
+    forgetrava::placa().trecho("halo");
     UniformeDoHalo uniforme = {};
     uniforme.ajuste = float4(exposicao, gHalo.threshold, gHalo.size, 0.0f);
     escreverCb(gCbDoHalo[gFrameIndex], uniforme);

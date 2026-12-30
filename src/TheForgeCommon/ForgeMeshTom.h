@@ -133,6 +133,7 @@ inline void levarParaATela()
         espalharHalo(tom.exposure);
     }
     forgetempo::placa().comecar(gCmd, forgetempo::Trecho::Tela);
+    forgetrava::placa().trecho("cena para a tela");
     forgeframe::detalhe::ligarAlvos(NULL);
 
     UniformeDoTom uniforme = {};
@@ -143,6 +144,7 @@ inline void levarParaATela()
     cmdBindDescriptorSet(gCmd, gFrameIndex, gConjuntoDoTom);
     cmdDraw(gCmd, 3, 0);
     forgetempo::placa().acabar(gCmd, forgetempo::Trecho::Tela);
+    forgetrava::placa().trecho("textos e linhas");
 }
 
 } // namespace detalhe

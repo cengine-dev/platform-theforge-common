@@ -16,6 +16,7 @@
 #include "ForgeFrame.h"
 #include "ForgeSkeletonDesc.h"
 #include "ForgeSpriteUi.h"
+#include "ForgeTrava.h"
 #include "ForgeUi.h"
 #include "RelogioDaPlaca.h"
 #include "RelogioDoQuadro.h"
@@ -318,6 +319,10 @@ void fecharSeAPlacaCaiu(const char* nomeDoJogo)
         return;
     }
     LOGF(eERROR, "[wm] a placa de video parou de responder (0x%08X): o jogo vai fechar", (uint32_t)motivo);
+    for (const std::string& frase : forgetrava::placa().ler(pRenderer->mDx.pDevice))
+    {
+        LOGF(eERROR, "[trava] %s", frase.c_str());
+    }
 
     wchar_t titulo[128] = {};
     MultiByteToWideChar(CP_UTF8, 0, nomeDoJogo, -1, titulo, 127);
@@ -544,6 +549,10 @@ bool TheForgeWindowManager::initGraphics()
     RendererDesc settings;
     memset(&settings, 0, sizeof(settings));
     initGPUConfiguration(settings.pExtendedSettings);
+    if (m_desc.registroDaTrava)
+    {
+        forgetrava::placa().ligar();
+    }
     initRenderer(m_desc.appName, &settings, &pRenderer);
     if (!pRenderer)
     {
@@ -551,6 +560,10 @@ bool TheForgeWindowManager::initGraphics()
         return false;
     }
     setupGPUConfigurationPlatformParameters(pRenderer, settings.pExtendedSettings);
+    if (!forgetrava::placa().iniciar(pRenderer->mDx.pDevice, kDataBufferCount))
+    {
+        LOGF(eWARNING, "[trava] a placa nao aceita anotar: se ela parar, nao se sabera onde");
+    }
 
     QueueDesc queueDesc = {};
     queueDesc.mType = QUEUE_TYPE_GRAPHICS;
@@ -724,6 +737,10 @@ void TheForgeWindowManager::update()
     gFrameCmd = gFrameElem.pCmds[0];
     beginCmd(gFrameCmd);
     forgetempo::placa().abrir(gFrameCmd, gFrameIndex);
+    if (forgetrava::placa().abrir(gFrameCmd->mDx.pCmdList, gFrameIndex))
+    {
+        LOGF(eINFO, "[trava] registro ligado: no primeiro quadro a placa anotou %s", forgetrava::placa().resumo().c_str());
+    }
 
     RenderTargetBarrier barrier = { pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
     cmdResourceBarrier(gFrameCmd, 0, NULL, 0, NULL, 1, &barrier);
@@ -792,6 +809,7 @@ void TheForgeWindowManager::present()
     RenderTargetBarrier barrier = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
     cmdResourceBarrier(gFrameCmd, 0, NULL, 0, NULL, 1, &barrier);
 
+    forgetrava::placa().fechar();
     forgetempo::placa().fechar(gFrameCmd);
     endCmd(gFrameCmd);
 
@@ -809,6 +827,10 @@ void TheForgeWindowManager::present()
     submitDesc.ppWaitSemaphores = waitSemaphores;
     submitDesc.pSignalFence = gFrameElem.pFence;
     queueSubmit(pGraphicsQueue, &submitDesc);
+    if (forgetrava::placa().quedaPedida())
+    {
+        forgetrava::derrubar(pRenderer->mDx.pDevice);
+    }
     fecharSeAPlacaCaiu(m_desc.appName); // o `queuePresent` esperaria cinco segundos
     acabou(forgetempo::Parte::Envio);
 
@@ -848,6 +870,7 @@ void TheForgeWindowManager::cleanup()
     forgeanim::exit(); // no-op se a cena nao carregou nada
 
     forgetempo::placa().sair();
+    forgetrava::placa().sair();
     removeGameDepthBuffer();
     removeSwapChain(pRenderer, pSwapChain);
     exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
