@@ -23,8 +23,10 @@ Separar responsabilidades entre os projetos:
 Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa e quando nao usar:
 
 - [Luz e cor](docs/luz-e-cor.md): a luz forte, o halo, o ceu e o chao, e o tempo da placa de video
+- [Sombra](docs/sombra.md): uma area ou duas, e o que nao se desenha
+- [Quando algo da errado](docs/quando-algo-da-errado.md): o quadro lento, a placa que trava e o comando errado
 
-## Conteudo (0.52.0)
+## Conteudo (0.52.1)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -39,6 +41,14 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.52.1
+
+A revisao que fecha o ciclo da primeira pessoa (task 51).
+
+- **Deixa de ser EXPERIMENTAL** o que a arena usa: a sombra perto e longe, o mouse preso, o `registroDaTrava` e o
+  `conferirComandos`. So o `setTone` continua: nenhum jogo precisou mudar o padrao.
+- **Duas fichas de uso novas**, em `docs/`: a sombra, e o que fazer quando algo da errado.
 
 ### Novo na 0.52.0
 

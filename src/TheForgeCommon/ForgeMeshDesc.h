@@ -70,7 +70,7 @@ struct MeshBatcherDesc
     /// Ligado, ainda e a cena quem diz onde ha sombra, com `setShadow`.
     uint32_t shadowMapSize = 0;
 
-    /// O lado de um SEGUNDO mapa, para o que esta longe (task 48, EXPERIMENTAL). Zero desliga, e nada
+    /// O lado de um SEGUNDO mapa, para o que esta longe (task 48). Zero desliga, e nada
     /// se paga. Serve a quem olha ao longe: o primeiro mapa fica pequeno e nitido em volta de quem
     /// olha, e este cobre o resto. Tudo o que faz sombra e desenhado nos dois.
     uint32_t farShadowMapSize = 0;

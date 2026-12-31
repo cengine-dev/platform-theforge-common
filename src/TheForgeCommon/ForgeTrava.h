@@ -11,9 +11,8 @@
 //
 // **Desligado, nada aqui custa:** cada marca e uma comparacao.
 
+#include "FerramentasDoDirect3D.h"
 #include "RegistroDaTrava.h"
-
-#include <d3d12.h>
 
 #include <cstdio>
 #include <string>
@@ -28,10 +27,7 @@ public:
     void ligar()
     {
         m_ligado = true;
-        const HMODULE d3d12 = LoadLibraryW(L"d3d12.dll"); // fica aberta: a placa usa a mesma
-        const auto    pedir = d3d12 ? (PFN_D3D12_GET_DEBUG_INTERFACE)(void*)GetProcAddress(d3d12, "D3D12GetDebugInterface") : nullptr;
-        ID3D12DeviceRemovedExtendedDataSettings* ajuste = nullptr;
-        if (pedir && SUCCEEDED(pedir(__uuidof(ID3D12DeviceRemovedExtendedDataSettings), (void**)&ajuste)))
+        if (auto* ajuste = forged3d::pedirFerramenta<ID3D12DeviceRemovedExtendedDataSettings>())
         {
             ajuste->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
             ajuste->Release();

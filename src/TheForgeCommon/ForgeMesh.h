@@ -233,7 +233,7 @@ inline void addPointLight(const PointLight& luz)
 ///
 /// A luz e a do `setLight`. Todo corpo opaco faz e recebe sombra.
 ///
-/// `longe` e um segundo lugar, maior, com um mapa so dele (task 48, EXPERIMENTAL): onde `area` nao
+/// `longe` e um segundo lugar, maior, com um mapa so dele (task 48): onde `area` nao
 /// chega vale ele, e na borda os dois se misturam. Exige `mesh.farShadowMapSize`.
 inline void setShadow(const AreaDeSombra& area, const AreaDeSombra& longe = {})
 {

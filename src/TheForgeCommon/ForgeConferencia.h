@@ -11,7 +11,7 @@
 //
 // Sem The-Forge: so o Direct3D. Quem escreve no log e o `TheForgeWindowManager`.
 
-#include <d3d12.h>
+#include "FerramentasDoDirect3D.h"
 
 #include <map>
 #include <string>
@@ -25,10 +25,8 @@ public:
     /// Antes de abrir a placa. `false` se o Windows nao tem a ferramenta.
     bool pedir()
     {
-        const HMODULE d3d12 = LoadLibraryW(L"d3d12.dll"); // fica aberta: a placa usa a mesma
-        const auto    abrir = d3d12 ? (PFN_D3D12_GET_DEBUG_INTERFACE)(void*)GetProcAddress(d3d12, "D3D12GetDebugInterface") : nullptr;
-        ID3D12Debug*  ferramenta = nullptr;
-        if (!abrir || FAILED(abrir(__uuidof(ID3D12Debug), (void**)&ferramenta)))
+        ID3D12Debug* ferramenta = forged3d::pedirFerramenta<ID3D12Debug>();
+        if (!ferramenta)
         {
             return false;
         }
