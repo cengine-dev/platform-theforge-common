@@ -106,6 +106,10 @@ struct TheForgeWindowDesc
     // Custa cerca de 0,0015 ms da placa por desenho.
     bool registroDaTrava = false;
 
+    // O Direct3D confere cada comando, e o log diz o que esta errado (ver `ForgeConferencia.h`).
+    // Da mais trabalho ao processador: so para procurar defeito. O titulo da janela avisa.
+    bool conferirComandos = false;
+
     // Cor de clear do swapchain (RGBA 0..1).
     float clearColor[4] = { 0.02f, 0.02f, 0.05f, 1.0f };
 };

@@ -17,6 +17,7 @@
 #include "ForgeSkeletonDesc.h"
 #include "ForgeSpriteUi.h"
 #include "PonteiroPreso.h"
+#include "ForgeConferencia.h"
 #include "ForgeTrava.h"
 #include "ForgeUi.h"
 #include "RelogioDaPlaca.h"
@@ -380,6 +381,15 @@ LRESULT CALLBACK wmWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+/// O que o Direct3D achou de errado desde a ultima vez. Nada, se `conferirComandos` esta desligado.
+void anotarConferencia()
+{
+    for (const std::string& frase : forgeconferencia::placa().novidades())
+    {
+        LOGF(eERROR, "[conferir] %s", frase.c_str());
+    }
+}
+
 /// A placa de video parou de responder e o Windows reiniciou o driver: tudo o que
 /// estava nela se perdeu, e o casco nao sabe recriar. Avisa e fecha (task 36).
 ///
@@ -387,6 +397,7 @@ LRESULT CALLBACK wmWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 /// invalido, na primeira carga.
 void fecharSeAPlacaCaiu(const char* nomeDoJogo)
 {
+    anotarConferencia(); // antes de tudo: um comando errado pode ser o que a derrubou
     const HRESULT motivo = pRenderer->mDx.pDevice->GetDeviceRemovedReason();
     if (SUCCEEDED(motivo))
     {
@@ -635,6 +646,10 @@ bool TheForgeWindowManager::initGraphics()
     {
         forgetrava::placa().ligar();
     }
+    if (m_desc.conferirComandos && !forgeconferencia::placa().pedir())
+    {
+        LOGF(eWARNING, "[conferir] o Windows nao tem as 'Ferramentas graficas': nada sera conferido");
+    }
     initRenderer(m_desc.appName, &settings, &pRenderer);
     if (!pRenderer)
     {
@@ -642,6 +657,15 @@ bool TheForgeWindowManager::initGraphics()
         return false;
     }
     setupGPUConfigurationPlatformParameters(pRenderer, settings.pExtendedSettings);
+    if (m_desc.conferirComandos)
+    {
+        const bool ligou = forgeconferencia::placa().iniciar(pRenderer->mDx.pDevice);
+        LOGF(ligou ? eINFO : eWARNING, "[conferir] %s", ligou ? "ligado: cada comando sera conferido" : "a placa abriu sem a conferencia");
+        if (ligou)
+        {
+            SetWindowTextW(gHwnd, L"CONFERINDO OS COMANDOS");
+        }
+    }
     if (!forgetrava::placa().iniciar(pRenderer->mDx.pDevice, kDataBufferCount))
     {
         LOGF(eWARNING, "[trava] a placa nao aceita anotar: se ela parar, nao se sabera onde");
@@ -954,6 +978,12 @@ void TheForgeWindowManager::cleanup()
 
     forgetempo::placa().sair();
     forgetrava::placa().sair();
+    if (forgeconferencia::placa().ligada())
+    {
+        anotarConferencia();
+        LOGF(eINFO, "[conferir] ao fechar: %s", forgeconferencia::placa().resumo().c_str());
+        forgeconferencia::placa().sair();
+    }
     removeGameDepthBuffer();
     removeSwapChain(pRenderer, pSwapChain);
     exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
