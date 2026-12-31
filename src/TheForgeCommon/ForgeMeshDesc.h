@@ -70,6 +70,11 @@ struct MeshBatcherDesc
     /// Ligado, ainda e a cena quem diz onde ha sombra, com `setShadow`.
     uint32_t shadowMapSize = 0;
 
+    /// O lado de um SEGUNDO mapa, para o que esta longe (task 48, EXPERIMENTAL). Zero desliga, e nada
+    /// se paga. Serve a quem olha ao longe: o primeiro mapa fica pequeno e nitido em volta de quem
+    /// olha, e este cobre o resto. Tudo o que faz sombra e desenhado nos dois.
+    uint32_t farShadowMapSize = 0;
+
     /// Quantos billboards (particulas) cabem num quadro (task 26). Zero desliga.
     uint32_t maxBillboards = 0;
 
@@ -153,7 +158,7 @@ struct Stats
 {
     uint32_t draws = 0;
     uint32_t dropped = 0; // objetos e billboards perdidos por lote cheio
-    uint32_t sombras = 0; // objetos desenhados no mapa de sombra
+    uint32_t sombras = 0; // objetos desenhados nos mapas de sombra: com dois mapas, cada um conta duas vezes
     uint32_t billboards = 0;
     uint32_t luzes = 0;       // pontuais que iluminaram o quadro
     uint32_t luzesDeFora = 0; // apareceriam, e nao couberam

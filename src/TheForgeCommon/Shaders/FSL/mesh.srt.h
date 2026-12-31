@@ -85,6 +85,10 @@ STRUCT(UniformeDoQuadro)
     // `y` = o tamanho de um ponto do mapa, no mundo.
     DATA(float4, sombra, None);
 
+    // O mesmo, para o mapa de LONGE (task 48). `sombraLonge.x` zero: so ha um.
+    DATA(float4x4, luzViewProjLonge, None);
+    DATA(float4, sombraLonge, None);
+
     // As luzes PONTUAIS (task 27). `x` = quantas valem.
     DATA(float4, quantasLuzes, None);
     // `xyz` a posicao no mundo, `w` o alcance.
@@ -156,6 +160,7 @@ BEGIN_SRT_NO_AB(MeshSrtData)
         // ligado no passe que o DESENHA: uma textura nao pode estar ligada para
         // leitura enquanto e o alvo.
         DECL_TEXTURE(PerBatch, Tex2D(float), gMapaDeSombra)
+        DECL_TEXTURE(PerBatch, Tex2D(float), gMapaDeSombraLonge)
     END_SRT_SET(PerBatch)
 
     BEGIN_SRT_SET(PerDraw)

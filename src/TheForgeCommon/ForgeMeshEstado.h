@@ -191,9 +191,19 @@ inline Pipeline* gTransparentes[kVariantes] = {}; // o mesmo shader, com mistura
 // A sombra (task 24). Tudo NULL com `shadowMapSize` zero.
 inline Shader*       gShadersDeSombra[kVariantes] = {};
 inline Pipeline*     gPipelinesDeSombra[kVariantes] = {};
-inline RenderTarget* gMapaDeSombraRT = NULL;
-inline AreaDeSombra  gAreaDeSombra = {};
-inline ResourceState gEstadoDoMapa = RESOURCE_STATE_DEPTH_WRITE;
+
+/// Um mapa de sombra e o lugar que ele cobre. `alvo` NULL: a cena nao o pediu.
+struct MapaDeSombra
+{
+    RenderTarget* alvo = NULL;
+    ResourceState estado = RESOURCE_STATE_DEPTH_WRITE;
+    uint32_t      lado = 0;
+    AreaDeSombra  area = {};
+};
+inline constexpr uint32_t kPerto = 0;
+inline constexpr uint32_t kLonge = 1; // task 48
+inline constexpr uint32_t kMapasDeSombra = 2;
+inline MapaDeSombra       gMapasDeSombra[kMapasDeSombra] = {};
 
 /// Um desenho pedido pela cena, a espera do fim dela.
 struct Pedido
@@ -210,11 +220,11 @@ inline bool                gFilaExecutada = false;
 
 // **Um conjunto por FREQUENCIA** (task 18). Ate a 0.22.1 havia um so, chamado
 // `PerFrame` e ligado por DESENHO, carregando as tres cadencias juntas.
-inline DescriptorSet* gConjuntoDoQuadro = NULL;  // camera + luz: frameCount
+inline DescriptorSet* gConjuntoDoQuadro = NULL;  // camera + luz: ver `quadrosDoConjunto`
 inline DescriptorSet* gConjuntoDeMaterial = NULL; // material: maxMaterials + 1
 inline DescriptorSet* gConjuntoDoObjeto = NULL;  // a modelo: frameCount x maxInstances
 
-inline Buffer** gCbDoQuadro = NULL;    // frameCount
+inline Buffer** gCbDoQuadro = NULL;    // o mesmo
 inline Buffer** gCbDoMaterial = NULL;  // maxMaterials + 1
 inline Buffer** gCbDoObjeto = NULL;    // frameCount, com maxInstances trechos cada
 inline uint32_t gPassoDoObjeto = 0;    // bytes de um trecho ao seguinte

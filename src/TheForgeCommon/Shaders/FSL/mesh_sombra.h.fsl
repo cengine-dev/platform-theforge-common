@@ -3,34 +3,36 @@
 
 // Quanto da luz direta chega a este ponto: 1 iluminado, 0 na sombra (task 24).
 //
-// `gQuadro.sombra`: x = o lado do mapa em pontos (0 = sem sombra), y = o tamanho
-// de um ponto no mundo.
-float luzQueChega(float3 mundo, float3 normal)
+// Ate dois mapas (task 48): o de perto, pequeno e nitido, e o de longe, para o que ele nao cobre.
+// As medidas (`gQuadro.sombra` e `gQuadro.sombraLonge`): x = o lado do mapa em pontos (0 = este mapa
+// nao vale), y = o tamanho de um ponto no mundo.
+
+// Quanto da borda do mapa de perto e gasto na passagem para o de longe.
+#define FORGEMESH_PASSAGEM_DA_SOMBRA 0.1f
+
+// O ponto no mapa: xy em [0,1], e z a profundidade vista pela luz.
+//
+// Sem afastar da superficie, ela faria sombra em si mesma e apareceria listrada. Afastar pela NORMAL,
+// e nao so pela profundidade, resolve a face rasante sem descolar a sombra do pe.
+float3 noMapaDeSombra(float4x4 daLuz, float4 medidas, float3 mundo, float3 normal)
 {
-    float lado = gQuadro.sombra.x;
-    if (lado < 0.5f)
-    {
-        return 1.0f;
-    }
+    float3 afastado = mundo + normal * (medidas.y * 1.5f);
+    float4 p = mul(daLuz, float4(afastado, 1.0f));
+    return float3(p.x * 0.5f + 0.5f, 0.5f - p.y * 0.5f, p.z);
+}
 
-    // Sem afastar da superficie, ela faria sombra em si mesma e apareceria
-    // listrada. Afastar pela NORMAL, e nao so pela profundidade, resolve a face
-    // rasante sem descolar a sombra do pe.
-    float3 afastado = mundo + normal * (gQuadro.sombra.y * 1.5f);
-    float4 p = mul(gQuadro.luzViewProj, float4(afastado, 1.0f));
-    float2 uv = float2(p.x * 0.5f + 0.5f, 0.5f - p.y * 0.5f);
+// O quanto o ponto esta para dentro do mapa. Negativo: fora. A margem e a largura do filtro.
+float dentroDoMapa(float3 p, float lado)
+{
+    float borda = min(min(p.x, p.y), min(1.0f - p.x, 1.0f - p.y));
+    return min(borda - 2.0f / lado, 1.0f - p.z);
+}
 
-    // Fora da area, iluminado. A margem e a largura do filtro.
-    float margem = 2.0f / lado;
-    if (uv.x < margem || uv.y < margem || uv.x > 1.0f - margem || uv.y > 1.0f - margem || p.z > 1.0f)
-    {
-        return 1.0f;
-    }
-
-    // Media de 4x4 comparacoes, com a borda pesada pela posicao dentro do ponto:
-    // e o que tira o serrilhado. Compara antes de misturar: a media das
-    // PROFUNDIDADES nao quer dizer nada.
-    float2 posicao = uv * lado - 0.5f;
+// Media de 4x4 comparacoes, com a borda pesada pela posicao dentro do ponto: e o que tira o
+// serrilhado. Compara antes de misturar: a media das PROFUNDIDADES nao quer dizer nada.
+float luzNoMapa(Tex2D(float) mapa, float lado, float3 p)
+{
+    float2 posicao = p.xy * lado - 0.5f;
     float2 base = floor(posicao);
     float2 resto = posicao - base;
     float  soma = 0.0f;
@@ -39,13 +41,43 @@ float luzQueChega(float3 mundo, float3 normal)
         for (int x = -1; x <= 2; ++x)
         {
             float2 onde = (base + float2(x, y) + 0.5f) / lado;
-            float  perto = SampleLvlTex2D(gMapaDeSombra, gSamplerPointClamp, onde, 0).r;
+            float  perto = SampleLvlTex2D(mapa, gSamplerPointClamp, onde, 0).r;
             float  peso = (x == -1 ? 1.0f - resto.x : (x == 2 ? resto.x : 1.0f)) *
                          (y == -1 ? 1.0f - resto.y : (y == 2 ? resto.y : 1.0f));
             soma += (p.z <= perto + 0.0005f) ? peso : 0.0f;
         }
     }
     return soma / 9.0f;
+}
+
+float luzQueChega(float3 mundo, float3 normal)
+{
+    bool  haLonge = gQuadro.sombraLonge.x > 0.5f;
+    float dePerto = 1.0f;
+    float peso = 0.0f; // do mapa de perto
+
+    if (gQuadro.sombra.x > 0.5f)
+    {
+        float3 p = noMapaDeSombra(gQuadro.luzViewProj, gQuadro.sombra, mundo, normal);
+        float  dentro = dentroDoMapa(p, gQuadro.sombra.x);
+        if (dentro >= 0.0f)
+        {
+            dePerto = luzNoMapa(gMapaDeSombra, gQuadro.sombra.x, p);
+            peso = haLonge ? saturate(dentro / FORGEMESH_PASSAGEM_DA_SOMBRA) : 1.0f;
+        }
+    }
+    if (!haLonge || peso >= 1.0f)
+    {
+        return dePerto; // fora do mapa, iluminado
+    }
+
+    float  deLonge = 1.0f;
+    float3 q = noMapaDeSombra(gQuadro.luzViewProjLonge, gQuadro.sombraLonge, mundo, normal);
+    if (dentroDoMapa(q, gQuadro.sombraLonge.x) >= 0.0f)
+    {
+        deLonge = luzNoMapa(gMapaDeSombraLonge, gQuadro.sombraLonge.x, q);
+    }
+    return lerp(deLonge, dePerto, peso);
 }
 
 #endif

@@ -24,7 +24,7 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 
 - [Luz e cor](docs/luz-e-cor.md): a luz forte, o halo, o ceu e o chao, e o tempo da placa de video
 
-## Conteudo (0.49.0)
+## Conteudo (0.50.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -39,6 +39,14 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.50.0
+
+A sombra perto e longe (task 48, EXPERIMENTAL). Quem pede uma area so nao muda nada.
+
+- **`setShadow(perto, longe)`** com `farShadowMapSize` na desc: um mapa pequeno e nitido em volta de quem
+  olha, e outro grande para o resto. Na borda os dois se misturam.
+- **Custa** um segundo desenho de tudo o que faz sombra.
 
 ### Novo na 0.49.0
 

@@ -231,16 +231,22 @@ inline void addPointLight(const PointLight& luz)
 /// zero desliga. Exige `mesh.shadowMapSize` na desc.
 ///
 /// A luz e a do `setLight`. Todo corpo opaco faz e recebe sombra.
-inline void setShadow(const AreaDeSombra& area)
+///
+/// `longe` e um segundo lugar, maior, com um mapa so dele (task 48, EXPERIMENTAL): onde `area` nao
+/// chega vale ele, e na borda os dois se misturam. Exige `mesh.farShadowMapSize`.
+inline void setShadow(const AreaDeSombra& area, const AreaDeSombra& longe = {})
 {
     if (detalhe::gEnabled)
     {
-        if (area.radius > 0.0f && detalhe::gDesc.shadowMapSize == 0 && !detalhe::gSombraDesligadaLogado)
+        const bool semPerto = area.radius > 0.0f && detalhe::gDesc.shadowMapSize == 0;
+        const bool semLonge = longe.radius > 0.0f && detalhe::gDesc.farShadowMapSize == 0;
+        if ((semPerto || semLonge) && !detalhe::gSombraDesligadaLogado)
         {
-            LOGF(eWARNING, "[forgemesh] setShadow com mesh.shadowMapSize zero - a cena fica sem sombra");
+            LOGF(eWARNING, "[forgemesh] setShadow com mesh.%s zero - falta sombra na cena", semPerto ? "shadowMapSize" : "farShadowMapSize");
             detalhe::gSombraDesligadaLogado = true;
         }
-        detalhe::gAreaDeSombra = area;
+        detalhe::gMapasDeSombra[detalhe::kPerto].area = area;
+        detalhe::gMapasDeSombra[detalhe::kLonge].area = longe;
     }
 }
 

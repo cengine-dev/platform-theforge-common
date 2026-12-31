@@ -12,8 +12,14 @@ namespace forgemesh {
 
 namespace detalhe {
 
-/// Escreve camera, luz, ambiente e sombra do quadro.
-inline void escreverQuadro(const bool comSombra, const mat4& daLuz)
+/// O lado do mapa em pontos e o tamanho de um ponto no mundo. Zero: este mapa nao vale no quadro.
+inline float4 medidasDaSombra(const MapaDeSombra& mapa, const bool vale)
+{
+    return vale ? float4((float)mapa.lado, texelDaSombra(mapa.area, mapa.lado), 0.0f, 0.0f) : float4(0.0f, 0.0f, 0.0f, 0.0f);
+}
+
+/// Escreve camera, luz, ambiente e sombra do quadro. `daLuz`: a camera da luz em cada mapa.
+inline void escreverQuadro(const bool (&comSombra)[kMapasDeSombra], const mat4 (&daLuz)[kMapasDeSombra])
 {
     UniformeDoQuadro quadro = {};
     quadro.viewProj = gViewProj;
@@ -41,11 +47,10 @@ inline void escreverQuadro(const bool comSombra, const mat4& daLuz)
     // lados.
     quadro.modoDeConferencia = float4(gModo.usarMaterial ? 0.0f : 1.0f, 0.0f, 0.0f, 0.0f);
 
-    if (comSombra)
-    {
-        quadro.luzViewProj = daLuz;
-        quadro.sombra = float4((float)gDesc.shadowMapSize, texelDaSombra(gAreaDeSombra, gDesc.shadowMapSize), 0.0f, 0.0f);
-    }
+    quadro.luzViewProj = daLuz[kPerto];
+    quadro.luzViewProjLonge = daLuz[kLonge];
+    quadro.sombra = medidasDaSombra(gMapasDeSombra[kPerto], comSombra[kPerto]);
+    quadro.sombraLonge = medidasDaSombra(gMapasDeSombra[kLonge], comSombra[kLonge]);
 
     float linhas[4][4] = {};
     for (int i = 0; i < 4; ++i)
@@ -68,15 +73,21 @@ inline void escreverQuadro(const bool comSombra, const mat4& daLuz)
     }
 
     escreverCb(gCbDoQuadro[gFrameIndex], quadro);
+    if (comSombra[kLonge])
+    {
+        quadro.luzViewProj = daLuz[kLonge]; // o vertice da sombra le sempre este campo
+        escreverCb(gCbDoQuadro[gDesc.frameCount + gFrameIndex], quadro);
+    }
 }
 
-/// Um desenho. `comMaterial` falso no passe de sombra, que nao le o conjunto dele.
-inline void executar(const Pedido& p, Pipeline* const* pipelines, const bool comMaterial)
+/// Um desenho. `comMaterial` falso no passe de sombra, que nao le o conjunto dele. `quadro`: qual dos
+/// conjuntos PerFrame.
+inline void executar(const Pedido& p, Pipeline* const* pipelines, const bool comMaterial, const uint32_t quadro)
 {
     Geometry* g = gMalhas[p.malha];
     forgetrava::placa().objeto(gNomesDeMalha[p.malha]);
     cmdBindPipeline(gCmd, pipelines[p.variante]);
-    cmdBindDescriptorSet(gCmd, gFrameIndex, gConjuntoDoQuadro);
+    cmdBindDescriptorSet(gCmd, quadro, gConjuntoDoQuadro);
     // Trocar o material de um objeto e trocar este indice -- **a geometria nao
     // volta a passar**, que e o criterio 4 da task 12.
     if (comMaterial)
@@ -102,27 +113,38 @@ inline void executarFila()
     }
     gFilaExecutada = true;
 
-    float      m[16] = {};
-    const bool comSombra = gMapaDeSombraRT != NULL && !gOpacosDoQuadro.empty() &&
-                           matrizDaSombra(gLuz.direction, gAreaDeSombra, gDesc.shadowMapSize, m);
-    escreverQuadro(comSombra, comSombra ? deColunaMaior(m) : mat4::identity());
-
-    if (comSombra)
+    bool comSombra[kMapasDeSombra] = {};
+    mat4 daLuz[kMapasDeSombra] = { mat4::identity(), mat4::identity() };
+    for (uint32_t i = 0; i < kMapasDeSombra; ++i)
     {
-        forgetrava::placa().trecho("sombra");
-        abrirMapaDeSombra();
+        const MapaDeSombra& mapa = gMapasDeSombra[i];
+        float               m[16] = {};
+        comSombra[i] = mapa.alvo != NULL && !gOpacosDoQuadro.empty() && matrizDaSombra(gLuz.direction, mapa.area, mapa.lado, m);
+        daLuz[i] = comSombra[i] ? deColunaMaior(m) : mat4::identity();
+    }
+    escreverQuadro(comSombra, daLuz);
+
+    gCurrent.sombras = 0;
+    for (uint32_t i = 0; i < kMapasDeSombra; ++i)
+    {
+        if (!comSombra[i])
+        {
+            continue;
+        }
+        forgetrava::placa().trecho(i == kPerto ? "sombra" : "sombra de longe");
+        abrirMapaDeSombra(gMapasDeSombra[i]);
         for (const Pedido& p : gOpacosDoQuadro)
         {
-            executar(p, gPipelinesDeSombra, false);
+            executar(p, gPipelinesDeSombra, false, i * gDesc.frameCount + gFrameIndex);
         }
-        gCurrent.sombras = (uint32_t)gOpacosDoQuadro.size();
+        gCurrent.sombras += (uint32_t)gOpacosDoQuadro.size();
     }
-    fecharMapaDeSombra();
+    fecharMapasDeSombra();
 
     forgetrava::placa().trecho("opacos");
     for (const Pedido& p : gOpacosDoQuadro)
     {
-        executar(p, gPipelines, true);
+        executar(p, gPipelines, true, gFrameIndex);
     }
 
     const vec4  linha = gViewProj.getRow(2);
@@ -134,7 +156,7 @@ inline void executarFila()
     forgetrava::placa().trecho("transparentes");
     for (const Pedido& p : gTransparentesDoQuadro)
     {
-        executar(p, gTransparentes, true);
+        executar(p, gTransparentes, true, gFrameIndex);
     }
 
     forgetrava::placa().trecho("particulas");

@@ -143,6 +143,13 @@ inline Buffer** criarBuffersDeObjeto(const uint32_t quadros, const uint32_t obje
     return buffers;
 }
 
+/// O conjunto PerFrame leva a camera da luz, e cada mapa de sombra tem a sua: com o de longe ha um
+/// segundo conjunto por quadro, que so muda nisso.
+inline uint32_t quadrosDoConjunto()
+{
+    return gDesc.frameCount * (gDesc.farShadowMapSize > 0 ? 2u : 1u);
+}
+
 /// Quantas matrizes o buffer de juntas tem. Com o skinning desligado sobra UMA:
 /// o descritor existe nos dois shaders, e descritor sem recurso nao se liga.
 inline uint32_t capacidadeDeJuntas()
@@ -154,8 +161,12 @@ inline uint32_t capacidadeDeJuntas()
 inline void ligarMaterial(const uint32_t slot, Texture* cor, Texture* normal)
 {
     // Sem sombra o shader nem le o mapa; o branco so preenche o descritor.
-    Texture*       sombra = gMapaDeSombraRT ? gMapaDeSombraRT->pTexture : gCorPadrao;
-    DescriptorData recursos[4] = {};
+    Texture* sombras[kMapasDeSombra] = {};
+    for (uint32_t i = 0; i < kMapasDeSombra; ++i)
+    {
+        sombras[i] = gMapasDeSombra[i].alvo ? gMapasDeSombra[i].alvo->pTexture : gCorPadrao;
+    }
+    DescriptorData recursos[5] = {};
     recursos[0].mIndex = SRT_RES_IDX(MeshSrtData, PerBatch, gMaterial);
     recursos[0].ppBuffers = &gCbDoMaterial[slot];
     recursos[1].mIndex = SRT_RES_IDX(MeshSrtData, PerBatch, gMapaDeCor);
@@ -163,8 +174,10 @@ inline void ligarMaterial(const uint32_t slot, Texture* cor, Texture* normal)
     recursos[2].mIndex = SRT_RES_IDX(MeshSrtData, PerBatch, gMapaDeNormal);
     recursos[2].ppTextures = &normal;
     recursos[3].mIndex = SRT_RES_IDX(MeshSrtData, PerBatch, gMapaDeSombra);
-    recursos[3].ppTextures = &sombra;
-    updateDescriptorSet(gRenderer, slot, gConjuntoDeMaterial, 4, recursos);
+    recursos[3].ppTextures = &sombras[kPerto];
+    recursos[4].mIndex = SRT_RES_IDX(MeshSrtData, PerBatch, gMapaDeSombraLonge);
+    recursos[4].ppTextures = &sombras[kLonge];
+    updateDescriptorSet(gRenderer, slot, gConjuntoDeMaterial, 5, recursos);
 }
 
 } // namespace detalhe

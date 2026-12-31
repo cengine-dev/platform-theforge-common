@@ -24,7 +24,7 @@ inline void criarShaders()
         shaderDesc.mVert.pFileName = "mesh_skin.vert"; // o fragment e o mesmo
         addShader(gRenderer, &shaderDesc, &gShaders[kComEsqueleto]);
     }
-    if (gDesc.shadowMapSize > 0)
+    if (gDesc.shadowMapSize > 0 || gDesc.farShadowMapSize > 0)
     {
         ShaderLoadDesc sombraDesc = {}; // sem fragment: so a profundidade
         sombraDesc.mVert.pFileName = "mesh_sombra.vert";
@@ -42,15 +42,15 @@ inline void criarConjuntoDoQuadro()
 {
     const uint32_t quadros = gDesc.frameCount;
 
-    // Um por quadro em voo.
+    // Um por quadro em voo, ou dois com o mapa de sombra de longe: ver `quadrosDoConjunto`.
     //
     // Eram `frameCount x maxInstances` ate a 0.22.1, porque a camera e a luz
     // viajavam dentro do buffer de cada objeto. Com o default sao 2 em vez
     // de 128.
-    DescriptorSetDesc quadroDesc = SRT_SET_DESC(MeshSrtData, PerFrame, quadros, 0);
+    DescriptorSetDesc quadroDesc = SRT_SET_DESC(MeshSrtData, PerFrame, quadrosDoConjunto(), 0);
     addDescriptorSet(gRenderer, &quadroDesc, &gConjuntoDoQuadro);
     gCbDoQuadro =
-        criarConstantBuffers(quadros, sizeof(UniformeDoQuadro), "ForgeMesh CB quadro");
+        criarConstantBuffers(quadrosDoConjunto(), sizeof(UniformeDoQuadro), "ForgeMesh CB quadro");
 
     gBufDeJuntas = (Buffer**)tf_calloc(quadros, sizeof(Buffer*));
     for (uint32_t i = 0; i < quadros; ++i)
@@ -71,13 +71,13 @@ inline void criarConjuntoDoQuadro()
     }
     waitForAllResourceLoads();
 
-    for (uint32_t i = 0; i < quadros; ++i)
+    for (uint32_t i = 0; i < quadrosDoConjunto(); ++i)
     {
         DescriptorData p[2] = {};
         p[0].mIndex = SRT_RES_IDX(MeshSrtData, PerFrame, gQuadro);
         p[0].ppBuffers = &gCbDoQuadro[i];
         p[1].mIndex = SRT_RES_IDX(MeshSrtData, PerFrame, gJuntas);
-        p[1].ppBuffers = &gBufDeJuntas[i];
+        p[1].ppBuffers = &gBufDeJuntas[i % quadros];
         updateDescriptorSet(gRenderer, i, gConjuntoDoQuadro, 2, p);
     }
 }
@@ -219,7 +219,7 @@ inline void criarPipelines(const forgeframe::Target& alvo)
         grafico.pShaderProgram = gShaders[v];
         addPipeline(gRenderer, &desc, &gPipelines[v]);
         criarPipelineTransparente(desc, v);
-        if (gMapaDeSombraRT != NULL)
+        if (haMapaDeSombra())
         {
             criarPipelineDeSombra(desc, v);
         }
@@ -251,7 +251,7 @@ inline void load(const ReloadDesc* reloadDesc, const TinyImageFormat colorFormat
     if (reloadDesc->mType & RELOAD_TYPE_SHADER)
     {
         detalhe::criarShaders();
-        detalhe::criarMapaDeSombra(); // antes dos materiais, que o ligam
+        detalhe::criarMapasDeSombra(); // antes dos materiais, que o ligam
         detalhe::criarConjuntoDoQuadro();
         detalhe::criarConjuntoDosObjetos();
         detalhe::criarConjuntoDosMateriais();
@@ -303,7 +303,7 @@ inline void unload(const ReloadDesc* reloadDesc)
     if (reloadDesc->mType & RELOAD_TYPE_SHADER)
     {
         detalhe::soltarShaderDoTom();
-        detalhe::liberarConstantBuffers(detalhe::gCbDoQuadro, detalhe::gDesc.frameCount);
+        detalhe::liberarConstantBuffers(detalhe::gCbDoQuadro, detalhe::quadrosDoConjunto());
         detalhe::liberarConstantBuffers(detalhe::gBufDeJuntas, detalhe::gDesc.frameCount);
         detalhe::liberarConstantBuffers(detalhe::gCbDoObjeto, detalhe::gDesc.frameCount);
         detalhe::liberarConstantBuffers(detalhe::gCbDoMaterial, detalhe::gDesc.maxMaterials + 1u);
@@ -341,11 +341,7 @@ inline void unload(const ReloadDesc* reloadDesc)
                 }
             }
         }
-        if (detalhe::gMapaDeSombraRT)
-        {
-            removeRenderTarget(detalhe::gRenderer, detalhe::gMapaDeSombraRT);
-            detalhe::gMapaDeSombraRT = NULL;
-        }
+        detalhe::soltarMapasDeSombra();
     }
 }
 
