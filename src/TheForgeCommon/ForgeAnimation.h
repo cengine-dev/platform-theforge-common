@@ -35,7 +35,11 @@
 #include "Common_3/Utilities/Interfaces/ILog.h"
 #include "Common_3/Utilities/Math/MathTypes.h"
 
+#include <cengine/math3d/Limb.hpp>
+#include <cengine/math3d/Transform.hpp>
+
 #include "CamadasDeClipes.h"
+#include "ForgeMatriz.h"
 #include "PassoDoCorpo.h"
 #include "TabelaDeRecursos.h"
 
@@ -131,6 +135,15 @@ inline void recomecar(Ator& a, const uint32_t faixa, const bool laco)
     a.controles[faixa].mLoop = laco;
 }
 
+/// Leva `junta` e tudo o que sai dela. As matrizes ja sao as do modelo: mexer em cada uma por fora move o
+/// conjunto inteiro.
+inline void levarDaJunta(Ator& a, const uint32_t junta, const mat4& como)
+{
+    ozz::animation::IterateJointsDF(
+        a.objeto.mRig->mSkeleton,
+        [&a, &como](const int32_t j, int32_t) { a.objeto.mJointModelMats[j] = como * a.objeto.mJointModelMats[j]; }, (int32_t)junta);
+}
+
 inline bool amostrar(Ator& a, const float dt)
 {
     aplicarPesos(a);
@@ -138,14 +151,7 @@ inline bool amostrar(Ator& a, const float dt)
     {
         if (a.junta != kInvalido && a.torcao != 0.0f)
         {
-            // As matrizes ja sao as do modelo: girar cada uma por fora gira o conjunto inteiro.
-            const mat4 giro = mat4::rotationY(a.torcao);
-            ozz::animation::IterateJointsDF(
-                a.objeto.mRig->mSkeleton,
-                [&a, &giro](const int32_t junta, int32_t) {
-                    a.objeto.mJointModelMats[junta] = giro * a.objeto.mJointModelMats[junta];
-                },
-                (int32_t)a.junta);
+            levarDaJunta(a, a.junta, mat4::rotationY(a.torcao));
         }
         return true;
     }
@@ -522,6 +528,67 @@ inline void setTime(const ActorHandle h, const float segundos)
 {
     const detalhe::Ator* a = detalhe::ator(h);
     return a ? a->objeto.mRig->mNumJoints : 0u;
+}
+
+// Mexer na pose depois da animacao (task 52, EXPERIMENTAL), daqui ate o `stats`.
+//
+//     const forgeanim::Limb perna = forgeanim::findLimb(rig, "coxa_d", "canela_d", "pe_d"); // uma vez
+//     forgeanim::update(ator, dt);
+//     forgeanim::bendLimb(ator, perna, alvo, { 0, 0, 1 });  // o pe vai ao alvo, com o joelho para a frente
+//
+// Tudo no espaco do MODELO, como o `jointMatrices`, e so ate o proximo `update`: chame todo quadro.
+
+/// Onde a junta esta. Handle ou indice invalido devolve a origem.
+[[nodiscard]] inline cengine::math3d::Vec3 jointPosition(const ActorHandle h, const uint32_t junta)
+{
+    if (junta >= jointCount(h))
+    {
+        return {};
+    }
+    const vec3 p = jointMatrices(h)[junta].getTranslation();
+    return { p.getX(), p.getY(), p.getZ() };
+}
+
+/// Gira a junta, com tudo o que sai dela, em volta dela mesma.
+inline void rotateJoint(const ActorHandle h, const uint32_t junta, const cengine::math3d::Quat& giro)
+{
+    if (junta < jointCount(h))
+    {
+        const cengine::math3d::Vec3 eixo = jointPosition(h, junta);
+        detalhe::levarDaJunta(*detalhe::ator(h), junta,
+                              deColunaMaior(cengine::math3d::matrix({ .position = eixo - rotate(giro, eixo), .rotation = giro }).m));
+    }
+}
+
+/// Uma perna, ou um braco: a coxa, a canela e o pe.
+struct Limb
+{
+    uint32_t root = kInvalido;
+    uint32_t mid = kInvalido;
+    uint32_t end = kInvalido;
+};
+
+/// As tres juntas pelos nomes. A que faltar fica `kInvalido`, com log, e o `bendLimb` ignora o membro.
+[[nodiscard]] inline Limb findLimb(const RigHandle rig, const char* raiz, const char* dobra, const char* ponta)
+{
+    return { findJoint(rig, raiz), findJoint(rig, dobra), findJoint(rig, ponta) };
+}
+
+/// Leva a ponta do membro a `alvo`, com a dobra para o lado de `para`. Ela guarda a inclinacao que a animacao
+/// lhe deu. As regras sao as do `cengine::math3d::bend`. `false`: nao alcancou, e ficou o mais perto que da.
+inline bool bendLimb(const ActorHandle h, const Limb& membro, const cengine::math3d::Vec3& alvo, const cengine::math3d::Vec3& para)
+{
+    const uint32_t juntas = jointCount(h);
+    if (membro.root >= juntas || membro.mid >= juntas || membro.end >= juntas)
+    {
+        return false;
+    }
+    const auto b = cengine::math3d::bend(jointPosition(h, membro.root), jointPosition(h, membro.mid), jointPosition(h, membro.end), alvo, para);
+    rotateJoint(h, membro.root, b.upper);
+    rotateJoint(h, membro.mid, b.lower);
+    const cengine::math3d::Quat giro = b.lower * b.upper;
+    rotateJoint(h, membro.end, { -giro.x, -giro.y, -giro.z, giro.w });
+    return b.reached;
 }
 
 /// Quantos existem agora. Subindo a cada troca de cena, alguem esqueceu de soltar.

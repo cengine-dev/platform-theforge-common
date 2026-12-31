@@ -26,7 +26,7 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 - [Sombra](docs/sombra.md): uma area ou duas, e o que nao se desenha
 - [Quando algo da errado](docs/quando-algo-da-errado.md): o quadro lento, a placa que trava e o comando errado
 
-## Conteudo (0.52.1)
+## Conteudo (0.53.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -41,6 +41,13 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.53.0
+
+Uma perna que alcanca (task 52, EXPERIMENTAL). **Requer cengine >= 0.44.0.** Quem nao usa nao muda nada.
+
+- **`forgeanim::bendLimb`**: depois do `update`, leva um pe, ou uma mao, a um ponto. O `findLimb` acha as tres juntas.
+- **`jointPosition` e `rotateJoint`**: onde esta uma junta, e gira-la por cima da animacao, com tudo o que sai dela.
 
 ### Novo na 0.52.1
 

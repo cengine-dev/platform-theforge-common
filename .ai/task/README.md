@@ -58,6 +58,7 @@ The Forge usado pelos jogos de estudo.
 | 49 | [Só o que se vê](49-so-o-que-se-ve.md) | **done** (0.51.0) | Plataforma / 3D |
 | 50 | [A trava na sombra](50-a-trava-na-sombra.md) | in-progress | Plataforma / 3D |
 | 51 | [Revisão do ciclo da primeira pessoa](51-revisao-da-primeira-pessoa.md) | **done** (0.52.1) | Plataforma |
+| 52 | [Uma perna que alcança](52-uma-perna-que-alcanca.md) | **done** | Plataforma / animação |
 
 ## As tres tasks de DIVIDA (15-17), registradas em 2026-09-06
 
