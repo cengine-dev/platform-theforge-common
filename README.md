@@ -24,7 +24,7 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 
 - [Luz e cor](docs/luz-e-cor.md): a luz forte, o halo, o ceu e o chao, e o tempo da placa de video
 
-## Conteudo (0.48.0)
+## Conteudo (0.49.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -39,6 +39,15 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.49.0
+
+O mouse preso, para olhar em volta (task 47, EXPERIMENTAL). **Requer cengine >= 0.42.0.** Quem nao pede nao muda nada.
+
+- **`forgeui::mouse().capture(true)`**: esconde o ponteiro, prende-o a janela e le o movimento do aparelho.
+- **Solta em** ESC, troca de janela, minimizar, menu e na mensagem da trava. Um clique prende de novo.
+- **Letras e numeros segurados**: `forgeui::keyboard().isHeld('w')`.
+- Uma tecla solta com o ALT apertado nao fica mais segurada.
 
 ### Novo na 0.48.0
 

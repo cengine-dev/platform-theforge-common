@@ -35,6 +35,7 @@ add_executable(casco_testes
     LuzAmbienteTest.cpp
     LuzesPontuaisTest.cpp
     ParticulasTest.cpp
+    PonteiroPresoTest.cpp
     RegistroDaTravaTest.cpp
     RelogioDoQuadroTest.cpp
     SombraDirecionalTest.cpp

@@ -16,6 +16,7 @@
 #include "ForgeFrame.h"
 #include "ForgeSkeletonDesc.h"
 #include "ForgeSpriteUi.h"
+#include "PonteiroPreso.h"
 #include "ForgeTrava.h"
 #include "ForgeUi.h"
 #include "RelogioDaPlaca.h"
@@ -180,23 +181,87 @@ Key vkToHeldKey(const WPARAM vk)
     }
 }
 
+// O mouse preso (task 47). A decisao mora no `PonteiroPreso.h`; daqui para baixo so se obedece.
+forgeponteiro::PonteiroPreso gPonteiro;
+bool                         gPonteiroEscondido = false;
+
+void aplicarPonteiro(const bool preso)
+{
+    if (preso)
+    {
+        // Todo quadro: a janela pode ter mudado de tamanho, e outro programa pode ter tirado a cerca.
+        RECT area = {};
+        GetClientRect(gHwnd, &area);
+        MapWindowPoints(gHwnd, NULL, (POINT*)&area, 2);
+        ClipCursor(&area);
+        if (!gPonteiroEscondido)
+        {
+            // No meio, para nenhum clique cair na borda da janela.
+            SetCursorPos((area.left + area.right) / 2, (area.top + area.bottom) / 2);
+        }
+    }
+    else if (gPonteiroEscondido)
+    {
+        ClipCursor(NULL);
+    }
+    if (preso != gPonteiroEscondido)
+    {
+        ShowCursor(preso ? FALSE : TRUE); // conta as chamadas: uma de cada, sempre
+        gPonteiroEscondido = preso;
+        forgeui::mouse().pushCaptured(preso);
+    }
+}
+
+/// `true` se ele estava preso.
+bool soltarPonteiro()
+{
+    const bool estava = gPonteiro.soltar();
+    aplicarPonteiro(false);
+    return estava;
+}
+
+void lerMovimento(const HRAWINPUT de)
+{
+    RAWINPUT lido = {};
+    UINT     tamanho = sizeof(lido);
+    if (GetRawInputData(de, RID_INPUT, &lido, &tamanho, sizeof(RAWINPUTHEADER)) == (UINT)-1 || lido.header.dwType != RIM_TYPEMOUSE)
+    {
+        return;
+    }
+    if ((lido.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) == 0) // o da area de trabalho remota da posicao, e nao movimento
+    {
+        forgeui::mouse().pushMotion((float)lido.data.mouse.lLastX, (float)lido.data.mouse.lLastY);
+    }
+}
+
+/// As setas e o espaco, as letras e os numeros. O codigo de uma letra, no Windows, e ela maiuscula.
+void segurar(const WPARAM vk, const bool segurada)
+{
+    const Key key = vkToHeldKey(vk);
+    if (key != Key::None)
+    {
+        forgeui::pushHeldKey(key, segurada);
+    }
+    else if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9'))
+    {
+        forgeui::keyboard().pushHeldKey((char)vk, segurada);
+    }
+}
+
 LRESULT CALLBACK wmWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     switch (msg)
     {
     case WM_KEYDOWN:
     {
-        const Key heldKey = vkToHeldKey(wParam);
-        if (heldKey != Key::None)
-        {
-            forgeui::pushHeldKey(heldKey, true);
-        }
+        segurar(wParam, true);
         // fila de edges: ignora o auto-repeat do teclado (bit 30 = tecla ja
         // estava pressionada) — um evento por aperto fisico
         if ((lParam & (1 << 30)) == 0)
         {
             const Key key = vkToKey(wParam);
-            if (key != Key::None)
+            // O primeiro ESC so solta o mouse, e nao chega ao jogo.
+            if (key != Key::None && !(key == Key::Escape && soltarPonteiro()))
             {
                 forgeui::pushKey({ key, '\0' });
             }
@@ -204,16 +269,21 @@ LRESULT CALLBACK wmWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return 0;
     }
     case WM_KEYUP:
-    {
-        const Key heldKey = vkToHeldKey(wParam);
-        if (heldKey != Key::None)
-        {
-            forgeui::pushHeldKey(heldKey, false);
-        }
+        segurar(wParam, false);
         return 0;
-    }
+    case WM_SYSKEYUP: // solta com o ALT apertado: sem isto ela ficaria segurada para sempre
+        segurar(wParam, false);
+        break;
+    case WM_INPUT:
+        lerMovimento((HRAWINPUT)lParam);
+        break; // o Windows pede o DefWindowProc, para recolher a mensagem
+    case WM_ENTERMENULOOP: // o menu e o arrasto da janela param o laco do jogo
+    case WM_ENTERSIZEMOVE:
+        soltarPonteiro();
+        break;
     case WM_KILLFOCUS:
         // alt-tab com tecla presa: solta tudo (o WM_KEYUP nunca chegara)
+        soltarPonteiro();
         forgeui::clearHeldKeys();
         forgeui::cancelDrag(); // e o WM_LBUTTONUP tambem nao chegara
         return 0;
@@ -224,6 +294,10 @@ LRESULT CALLBACK wmWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return 0;
     case WM_LBUTTONDOWN:
     case WM_RBUTTONDOWN:
+        if (gPonteiro.clicou())
+        {
+            return 0; // foi para prender o mouse de novo, e nao para o jogo
+        }
         // O clique carrega a posicao DO MOMENTO: o ponteiro pode andar entre
         // o aperto e o quadro em que a cena o consome.
         forgeui::pushMouseClick({ msg == WM_LBUTTONDOWN ? forgeui::MouseButton::Left : forgeui::MouseButton::Right,
@@ -324,6 +398,7 @@ void fecharSeAPlacaCaiu(const char* nomeDoJogo)
         LOGF(eERROR, "[trava] %s", frase.c_str());
     }
 
+    soltarPonteiro(); // sem ele nao ha como fechar a mensagem
     wchar_t titulo[128] = {};
     MultiByteToWideChar(CP_UTF8, 0, nomeDoJogo, -1, titulo, 127);
     MessageBoxW(gHwnd,
@@ -542,6 +617,13 @@ void TheForgeWindowManager::init()
 
     LOGF(eINFO, "[wm] The-Forge como biblioteca atras do IWindowManager (platform-theforge-common)");
     ShowWindow(gHwnd, SW_SHOW);
+
+    // O movimento do mouse direto do aparelho, sem a aceleracao do Windows. So conta com ele preso.
+    const RAWINPUTDEVICE rato = { 0x01, 0x02, 0, gHwnd };
+    if (!RegisterRawInputDevices(&rato, 1, sizeof(rato)))
+    {
+        LOGF(eWARNING, "[wm] sem o movimento direto do mouse (erro %u): nao da para olhar em volta", (uint32_t)GetLastError());
+    }
 }
 
 bool TheForgeWindowManager::initGraphics()
@@ -715,6 +797,7 @@ void TheForgeWindowManager::update()
         anotarSeLento(*anterior);
     }
     pumpMessages();
+    aplicarPonteiro(gPonteiro.decidir(forgeui::mouse().wantsCapture(), GetForegroundWindow() == gHwnd && !IsIconic(gHwnd)));
     applyPendingResize();
     acabou(forgetempo::Parte::Janela);
 
@@ -888,6 +971,7 @@ void TheForgeWindowManager::cleanup()
     platformExitFontSystem();
     exitWindowSystem();
 
+    soltarPonteiro();
     DestroyWindow(gHwnd);
     gHwnd = NULL;
     UnregisterClassW(kWindowClass, GetModuleHandleW(NULL));
