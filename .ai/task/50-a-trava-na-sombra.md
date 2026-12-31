@@ -47,6 +47,9 @@ cinco em cinco não parece acaso.
    reiniciar), e as duas só se comparam dentro da mesma rajada. O ensaio agora reveza a 0 e a 1 de minuto em minuto, e para
    com 6 travas. Se as 6 forem da peça 0, a chance de ser acaso é de 1 em 64.
 
+   **Mais uma trava às 19:54**, na fase 5, jogando com o casco 0.54.0: de novo em 'sombra' (marcas 11 a 37 de 111, a sombra de
+   perto). São nove lidas, e as nove nesse passe.
+
 ## Já descartado, lendo o código
 
 - O mapa ligado para leitura enquanto é escrito: ele mora no conjunto do material, que o passe de sombra não liga.
