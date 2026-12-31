@@ -20,7 +20,7 @@ foreach(modulo ROUTING COLLISION2D INPUT AUDIO CAMERA2D ANIM GRID2D COLLISION3D 
 endforeach()
 FetchContent_Declare(cengine
     GIT_REPOSITORY https://github.com/cengine-dev/cengine.git
-    GIT_TAG        0.21.0)
+    GIT_TAG        0.43.0)
 FetchContent_Declare(googletest
     GIT_REPOSITORY https://github.com/google/googletest.git
     GIT_TAG        v1.17.0)
@@ -30,6 +30,7 @@ FetchContent_MakeAvailable(cengine googletest)
 add_executable(casco_testes
     CamadasDeClipesTest.cpp
     CurvaDeTomTest.cpp
+    EsferasDaMalhaTest.cpp
     LoteDoQuadroTest.cpp
     PassoDoCorpoTest.cpp
     LuzAmbienteTest.cpp

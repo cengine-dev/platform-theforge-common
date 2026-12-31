@@ -55,6 +55,7 @@ The Forge usado pelos jogos de estudo.
 | 46 | [Onde a placa parou](46-onde-a-placa-parou.md) | **done** (0.48.0) | Plataforma |
 | 47 | [O mouse preso](47-o-mouse-preso.md) | **done** (0.49.0) | Plataforma |
 | 48 | [A sombra perto e longe](48-sombra-perto-e-longe.md) | **done** (0.50.0) | Plataforma / 3D |
+| 49 | [Só o que se vê](49-so-o-que-se-ve.md) | **done** (0.51.0) | Plataforma / 3D |
 
 ## As tres tasks de DIVIDA (15-17), registradas em 2026-09-06
 

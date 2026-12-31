@@ -24,7 +24,7 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 
 - [Luz e cor](docs/luz-e-cor.md): a luz forte, o halo, o ceu e o chao, e o tempo da placa de video
 
-## Conteudo (0.50.0)
+## Conteudo (0.51.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -39,6 +39,15 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.51.0
+
+So vai a placa o que se ve (task 49). **Requer cengine >= 0.43.0.** Vale para toda cena, sem pedir nada, e a
+imagem e a mesma.
+
+- **Corpos fora da vista** nao sao desenhados. Com esqueleto, o tamanho acompanha a pose.
+- **A sombra se escolhe pela luz**: o que esta atras de quem olha ainda faz sombra a frente.
+- **`Stats::foraDaVista`** diz quantos, e **`ModoDeConferencia::descartar`** desliga, para comparar.
 
 ### Novo na 0.50.0
 

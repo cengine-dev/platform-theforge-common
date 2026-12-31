@@ -15,6 +15,7 @@
 #include "Common_3/Utilities/Interfaces/ILog.h"
 #include "Common_3/Utilities/Math/MathTypes.h"
 
+#include "EsferasDaMalha.h"
 #include "ForgeBillboard.h"
 #include "ForgeFrame.h"
 #include "ForgeMatriz.h"
@@ -213,6 +214,7 @@ struct Pedido
     uint32_t material = 0; // o indice no conjunto PerBatch
     Variante variante = kSimples;
     cengine::math3d::Vec3 origem = {};
+    cengine::math3d::Sphere tamanho = {}; // no mundo
 };
 inline std::vector<Pedido> gOpacosDoQuadro;
 inline std::vector<Pedido> gTransparentesDoQuadro;
@@ -236,6 +238,7 @@ inline std::vector<std::string> gNomesDeMalha; // o arquivo de cada uma, para o 
 // So nas malhas animadas: a pose de repouso inversa e o mapa "junta da malha ->
 // junta do esqueleto". NULL numa malha simples, e e assim que se distingue.
 inline GeometryData** gDadosDeSkin = NULL;
+inline std::vector<EsferasDaMalha> gEsferasDeMalha; // task 49
 inline TabelaDeRecursos gVagasDeMalha; // o handle publico -> indice em `gMalhas`
 
 // Os materiais. O indice 0 do descriptor set e sempre o PADRAO (mapa de cor

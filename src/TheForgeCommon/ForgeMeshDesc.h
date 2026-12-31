@@ -151,12 +151,15 @@ struct MaterialDesc
 struct ModoDeConferencia
 {
     bool usarMaterial = true;
+    /// `false` desenha tambem o que esta fora da vista (task 49). A imagem tem de ser a mesma.
+    bool descartar = true;
 };
 
 // Contadores do quadro ANTERIOR (fechados no `begin()` seguinte).
 struct Stats
 {
-    uint32_t draws = 0;
+    uint32_t draws = 0;      // pedidos pela cena
+    uint32_t foraDaVista = 0; // destes, os que nao foram a placa: ninguem os veria
     uint32_t dropped = 0; // objetos e billboards perdidos por lote cheio
     uint32_t sombras = 0; // objetos desenhados nos mapas de sombra: com dois mapas, cada um conta duas vezes
     uint32_t billboards = 0;

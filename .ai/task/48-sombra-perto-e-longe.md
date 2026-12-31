@@ -12,4 +12,5 @@ borda dele, no último décimo, um se mistura com o outro.
 
 - **Quem dá uma área só não paga nada:** sem `farShadowMapSize` não há segundo mapa, nem segundo desenho.
 - **O custo** é desenhar duas vezes tudo o que faz sombra. A etapa 4 do roteiro devolve parte.
+  Medido na cena 21 do `diorama`: 3,5 ms da placa com os dois, contra 2,9 a 3,0 com um.
 - O lugar das áreas é da cena. O centro anda em passos de um ponto do mapa, então podem seguir quem olha sem cintilar.

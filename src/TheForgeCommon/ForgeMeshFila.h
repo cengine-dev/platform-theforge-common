@@ -19,7 +19,8 @@ inline float4 medidasDaSombra(const MapaDeSombra& mapa, const bool vale)
 }
 
 /// Escreve camera, luz, ambiente e sombra do quadro. `daLuz`: a camera da luz em cada mapa.
-inline void escreverQuadro(const bool (&comSombra)[kMapasDeSombra], const mat4 (&daLuz)[kMapasDeSombra])
+inline void escreverQuadro(const bool (&comSombra)[kMapasDeSombra], const mat4 (&daLuz)[kMapasDeSombra],
+                           const VistaDaCamera& vista)
 {
     UniformeDoQuadro quadro = {};
     quadro.viewProj = gViewProj;
@@ -52,16 +53,7 @@ inline void escreverQuadro(const bool (&comSombra)[kMapasDeSombra], const mat4 (
     quadro.sombra = medidasDaSombra(gMapasDeSombra[kPerto], comSombra[kPerto]);
     quadro.sombraLonge = medidasDaSombra(gMapasDeSombra[kLonge], comSombra[kLonge]);
 
-    float linhas[4][4] = {};
-    for (int i = 0; i < 4; ++i)
-    {
-        const vec4 linha = gViewProj.getRow(i);
-        linhas[i][0] = linha.getX();
-        linhas[i][1] = linha.getY();
-        linhas[i][2] = linha.getZ();
-        linhas[i][3] = linha.getW();
-    }
-    gCurrent.luzesDeFora = escolherLuzes(gLuzesPontuais, linhas, kMaxLuzesPontuais);
+    gCurrent.luzesDeFora = escolherLuzes(gLuzesPontuais, vista, kMaxLuzesPontuais);
     gCurrent.luzes = (uint32_t)gLuzesPontuais.size();
     quadro.quantasLuzes = float4((float)gLuzesPontuais.size(), 0.0f, 0.0f, 0.0f);
     for (std::size_t i = 0; i < gLuzesPontuais.size(); ++i)
@@ -100,6 +92,12 @@ inline void executar(const Pedido& p, Pipeline* const* pipelines, const bool com
     cmdDrawIndexed(gCmd, g->mIndexCount, 0, 0);
 }
 
+/// Vai para a placa? So o que esta fora da vista, por inteiro, nao vai (task 49).
+[[nodiscard]] inline bool aparece(const Pedido& p, const cengine::math3d::Frustum& vista)
+{
+    return !gModo.descartar || touches(vista, p.tamanho);
+}
+
 /// Desenha o que a cena pediu, na ordem que a imagem exige: o mapa de sombra, os
 /// opacos, os transparentes do mais longe para o mais perto, e os billboards.
 ///
@@ -113,16 +111,23 @@ inline void executarFila()
     }
     gFilaExecutada = true;
 
+    cengine::math3d::Mat4 daCamera;
+    paraColunaMaior(gViewProj, daCamera.m);
+    const VistaDaCamera vista{ daCamera };
+
+    // Quem faz sombra se escolhe pela LUZ: o que esta atras de quem olha pode fazer sombra a frente.
+    cengine::math3d::Frustum daLuzPraFrente[kMapasDeSombra] = {};
     bool comSombra[kMapasDeSombra] = {};
     mat4 daLuz[kMapasDeSombra] = { mat4::identity(), mat4::identity() };
     for (uint32_t i = 0; i < kMapasDeSombra; ++i)
     {
         const MapaDeSombra& mapa = gMapasDeSombra[i];
-        float               m[16] = {};
-        comSombra[i] = mapa.alvo != NULL && !gOpacosDoQuadro.empty() && matrizDaSombra(gLuz.direction, mapa.area, mapa.lado, m);
-        daLuz[i] = comSombra[i] ? deColunaMaior(m) : mat4::identity();
+        cengine::math3d::Mat4 m;
+        comSombra[i] = mapa.alvo != NULL && !gOpacosDoQuadro.empty() && matrizDaSombra(gLuz.direction, mapa.area, mapa.lado, m.m);
+        daLuz[i] = comSombra[i] ? deColunaMaior(m.m) : mat4::identity();
+        daLuzPraFrente[i] = openTowardViewer(frustumOf(m));
     }
-    escreverQuadro(comSombra, daLuz);
+    escreverQuadro(comSombra, daLuz, vista);
 
     gCurrent.sombras = 0;
     for (uint32_t i = 0; i < kMapasDeSombra; ++i)
@@ -135,11 +140,18 @@ inline void executarFila()
         abrirMapaDeSombra(gMapasDeSombra[i]);
         for (const Pedido& p : gOpacosDoQuadro)
         {
-            executar(p, gPipelinesDeSombra, false, i * gDesc.frameCount + gFrameIndex);
+            if (aparece(p, daLuzPraFrente[i]))
+            {
+                executar(p, gPipelinesDeSombra, false, i * gDesc.frameCount + gFrameIndex);
+                ++gCurrent.sombras;
+            }
         }
-        gCurrent.sombras += (uint32_t)gOpacosDoQuadro.size();
     }
     fecharMapasDeSombra();
+
+    // Os mapas de sombra ja usaram a lista inteira; daqui em diante so o que se ve.
+    const auto escondido = [&vista](const Pedido& p) { return !aparece(p, vista.planos); };
+    gCurrent.foraDaVista = (uint32_t)(std::erase_if(gOpacosDoQuadro, escondido) + std::erase_if(gTransparentesDoQuadro, escondido));
 
     forgetrava::placa().trecho("opacos");
     for (const Pedido& p : gOpacosDoQuadro)
@@ -232,6 +244,7 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
     const GeometryData* skin = detalhe::gDadosDeSkin[vaga];
     const Variante      variante = skin ? kComEsqueleto : kSimples;
     const uint32_t      primeiraJunta = detalhe::gJuntasUsadas;
+    cengine::math3d::Sphere tamanho = detalhe::gEsferasDeMalha[vaga].repouso;
     if (skin)
     {
         if (primeiraJunta + skin->mJointCount > detalhe::gDesc.maxJuntas)
@@ -247,14 +260,19 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
         }
 
         mat4* destino = (mat4*)detalhe::gBufDeJuntas[detalhe::gFrameIndex]->pCpuMappedAddress + primeiraJunta;
+        // A memoria de `destino` e da placa, e le-la de volta e lento: a conta do tamanho usa esta copia.
+        static std::vector<cengine::math3d::Mat4> poses;
+        poses.resize(skin->mJointCount);
         for (uint32_t i = 0; i < skin->mJointCount; ++i)
         {
             // O indice que o vertice guarda e da MALHA; o `pJointRemaps` leva ao
             // do esqueleto, que tem juntas a mais (a armadura e a 0).
             const uint32_t junta = skin->pJointRemaps[i];
-            destino[i] = (juntas && junta < quantasJuntas) ? juntas[junta] * skin->pInverseBindPoses[i]
-                                                           : mat4::identity();
+            const mat4 naPose = (juntas && junta < quantasJuntas) ? juntas[junta] * skin->pInverseBindPoses[i] : mat4::identity();
+            destino[i] = naPose;
+            paraColunaMaior(naPose, poses[i].m);
         }
+        tamanho = detalhe::gEsferasDeMalha[vaga].naPose({ poses.data(), skin->mJointCount });
         detalhe::gJuntasUsadas += skin->mJointCount;
         detalhe::gCurrent.juntas = detalhe::gJuntasUsadas;
     }
@@ -284,6 +302,9 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
     pedido.variante = variante;
     const vec3 origem = model.getTranslation();
     pedido.origem = { origem.getX(), origem.getY(), origem.getZ() };
+    cengine::math3d::Mat4 mundo;
+    paraColunaMaior(model, mundo.m);
+    pedido.tamanho = transformed(mundo, tamanho);
     const bool transparente = temMaterial && detalhe::gMaterialTransparente[TabelaDeRecursos::vagaDe(material)];
     (transparente ? detalhe::gTransparentesDoQuadro : detalhe::gOpacosDoQuadro).push_back(pedido);
 

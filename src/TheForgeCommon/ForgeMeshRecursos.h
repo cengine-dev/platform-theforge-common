@@ -216,10 +216,19 @@ inline void soltarMaterial(const uint32_t vaga)
 
 namespace detalhe {
 
-/// **Sem `GEOMETRY_LOAD_FLAG_SHADOWED`** -- e essa ausencia e o ponto da task 11.
-/// A flag existe para trazer uma copia de volta para a CPU; pedi-la significa
-/// que alguem vai mexer nos vertices por conta propria, que e exatamente o que
-/// esta ponte torna desnecessario.
+/// O tamanho da malha, tirado da copia dos vertices que o carregador le do arquivo.
+inline EsferasDaMalha medir(const GeometryData& dados)
+{
+    const GeometryData::ShadowData& v = *dados.pShadow;
+    const auto coluna = [&v](const ShaderSemantic qual) {
+        return ColunaDeVertices{ v.pAttributes[qual], v.mVertexStrides[qual], v.mAttributeCount[qual] };
+    };
+    return medirMalha(coluna(SEMANTIC_POSITION), coluna(SEMANTIC_JOINTS), coluna(SEMANTIC_WEIGHTS), dados.mJointCount);
+}
+
+/// **A copia dos vertices na CPU so vive durante a carga** (tasks 11 e 49): mede-se o tamanho da malha
+/// e ela e solta. O carregador ja a le de qualquer jeito; a `GEOMETRY_LOAD_FLAG_SHADOWED` so adia a
+/// hora de jogar fora.
 inline Handle carregarMalha(const char* binPath, const Variante variante)
 {
     if (!detalhe::gEnabled)
@@ -242,11 +251,11 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
     Geometry*        geometria = NULL;
     GeometryData*    dados = NULL;
     GeometryLoadDesc desc = {};
-    desc.ppGeometryData = (variante == kComEsqueleto) ? &dados : NULL;
+    desc.ppGeometryData = &dados;
     desc.pFileName = binPath;
     desc.pVertexLayout = &layout;
     desc.ppGeometry = &geometria;
-    desc.mFlags = GEOMETRY_LOAD_FLAG_NONE; // <- o ponto da task
+    desc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
     addResource(&desc, NULL);
     waitForAllResourceLoads();
 
@@ -255,6 +264,12 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
         ++detalhe::gFalhas;
         LOGF(eERROR, "[forgemesh] '%s' nao carregou", binPath);
         return kSemMalha;
+    }
+    EsferasDaMalha tamanho = {};
+    if (dados != NULL && dados->pShadow != NULL)
+    {
+        tamanho = medir(*dados);
+        removeGeometryShadowData(dados);
     }
     if (variante == kComEsqueleto && (dados == NULL || dados->mJointCount == 0))
     {
@@ -276,7 +291,17 @@ inline Handle carregarMalha(const char* binPath, const Variante variante)
     detalhe::gNomesDeMalha[vaga] = binPath;
     forgetrava::placa().nomear(geometria->pVertexBuffers[0]->mDx.pResource, binPath);
     forgetrava::placa().nomear(geometria->pIndexBuffer->mDx.pResource, binPath);
+    if (variante != kComEsqueleto && dados != NULL)
+    {
+        removeResource(dados);
+        dados = NULL; // e por ele que o resto sabe se a malha dobra
+    }
     detalhe::gDadosDeSkin[vaga] = dados;
+    if (!std::isfinite(tamanho.repouso.radius) || (dados != NULL && tamanho.porJunta.empty()))
+    {
+        LOGF(eWARNING, "[forgemesh] '%s': vertices num formato que nao sei medir - ela vai a placa mesmo fora da vista", binPath);
+    }
+    detalhe::gEsferasDeMalha[vaga] = std::move(tamanho);
 
     // **O passo, CONFERIDO e nao so registrado.** Ele sai do LAYOUT pedido, e
     // nao do arquivo, entao ele nao detecta o desencontro descrito em
