@@ -1,0 +1,7 @@
+/out/
+/deps/
+.vs/
+.vscode/
+.idea/
+*.vcxproj.user
+cengine-profile.txt

@@ -1,0 +1,6 @@
+{
+  "janela-e-2d": ["src/TheForgeCommon/TheForgeWindowManager.h", "src/TheForgeCommon/ForgeSubsistemas.h", "src/TheForgeCommon/ForgeUi.h", "src/TheForgeCommon/ForgeSpriteUi.h", "src/TheForgeCommon/ForgeLineUi.h", "src/TheForgeCommon/ForgeFrame.h"],
+  "3d": ["src/TheForgeCommon/ForgeMeshDesc.h", "src/TheForgeCommon/ForgeMesh.h", "src/TheForgeCommon/ForgeMeshCena.h", "src/TheForgeCommon/SombraDirecional.h", "src/TheForgeCommon/PacoteDeRecursos.h", "src/TheForgeCommon/CenaDeArquivo.h", "src/TheForgeCommon/Particulas.h"],
+  "animacao": ["src/TheForgeCommon/ForgeAnimation.h", "src/TheForgeCommon/PassoDoCorpo.h", "src/TheForgeCommon/PesNoChao.h"],
+  "audio": ["src/TheForgeCommon/ForgeAudio.h"]
+}

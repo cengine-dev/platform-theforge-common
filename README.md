@@ -8,6 +8,8 @@ conhecem detalhes concretos do The Forge: renderer, command buffers, resource
 loader, shaders FSL, input da plataforma, fontes, texturas e ciclo
 `Init/Load/Unload/Draw`.
 
+**Fazendo um jogo?** Comece pelo [AGENTS.md](AGENTS.md).
+
 ## Objetivo
 
 Separar responsabilidades entre os projetos:
@@ -26,7 +28,7 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 - [Sombra](docs/sombra.md): uma area ou duas, e o que nao se desenha
 - [Quando algo da errado](docs/quando-algo-da-errado.md): o quadro lento, a placa que trava e o comando errado
 
-## Conteudo (0.55.1)
+## Conteudo (0.56.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -41,6 +43,14 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.56.0
+
+Medir, e comecar um jogo (task 56). **Requer cengine >= 0.50.0.** Quem nao mede nao muda nada.
+
+- **Com `CENGINE_PROFILE`**, o tempo da placa entra na tabela da cengine, e o quadro nao espera a tela.
+- **`tools/novo-jogo.js`**: um jogo pequeno que compila, abre e tem testes, a partir do `modelo/`.
+- **`AGENTS.md` e `docs/api/`**: que peca resolve o que, e as assinaturas, para usar sem ler o codigo.
 
 ### Novo na 0.55.1
 

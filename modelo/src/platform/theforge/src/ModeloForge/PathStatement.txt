@@ -1,0 +1,12 @@
+RD_SHADER_BINARIES = CompiledShaders/
+RD_PIPELINE_CACHE = PipelineCaches/
+RD_TEXTURES = ../../../../../assets/textures/
+RD_COMPILED_MATERIALS = CompiledMaterials/
+RD_MESHES = ../../../../../assets/meshes/
+RD_FONTS = ../../../../../../The-Forge/Art/Fonts/
+RD_ANIMATIONS = ../../../../../assets/anim/
+RD_AUDIO = ../../../../../../The-Forge/Art/Audio/
+RD_SCRIPTS = Scripts/
+
+RD_SCREENSHOTS = Screenshots/
+RD_DEBUG = Debug/

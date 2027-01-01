@@ -1,0 +1,207 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  __NOME__ - o executavel do jogo. Nasceu do `modelo/` do platform-theforge-common.
+
+  O casco e a cengine se descrevem (TheForgeCommon.props e cengine.props); este
+  arquivo lista o jogo e liga os modulos que ele usa.
+
+  Pre-requisitos:
+
+    1. a solution Unit_Tests do The-Forge buildada na mesma Configuration;
+    2. o CMake do jogo CONFIGURADO uma vez: e ele quem baixa a cengine e o casco,
+       nas versoes do CMakeLists, para `deps/`. O `compilar.bat` faz os dois ultimos passos.
+-->
+<Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="$(GameRoot)src\main.cpp" />
+    <!-- As regras e o desenho entram sozinhos: arquivo novo nao exige mexer aqui. -->
+    <ClCompile Include="$(GameRoot)src\jogo\**\*.cpp" />
+    <ClCompile Include="..\src\**\*.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\__NOME__\GPUCfg\gpu.cfg" />
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{__GUID__}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0.17763.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v142</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v142</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="..\..\..\..\..\The-Forge\Examples_3\Build_Props\VS\TF_Shared.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <TFBuildRoot>$(TheForgeRoot)Examples_3\Unit_Tests\PC_VS2019\</TFBuildRoot>
+    <GameRoot>$([System.IO.Path]::GetFullPath("$(MSBuildThisFileDirectory)..\..\..\..\"))</GameRoot>
+    <CengineRoot>$([System.IO.Path]::GetFullPath("$(GameRoot)deps\cengine\"))</CengineRoot>
+    <CommonRoot>$([System.IO.Path]::GetFullPath("$(GameRoot)deps\platform-theforge-common\"))</CommonRoot>
+
+    <!-- Os modulos da cengine. Os outros, e o que cada um traz junto: cengine.props. -->
+    <CengineInput>true</CengineInput>
+    <CengineAudio>true</CengineAudio>
+    <CengineCamera3D>true</CengineCamera3D>
+    <CengineCollision3D>true</CengineCollision3D>
+    <CenginePhysics3D>true</CenginePhysics3D>
+    <!-- Do casco: a parte 3D, a animacao (libs do ozz) e o audio. -->
+    <TheForgeCommon3D>true</TheForgeCommon3D>
+    <TheForgeCommonSkeleton>true</TheForgeCommonSkeleton>
+    <TheForgeCommonAudio>true</TheForgeCommonAudio>
+    <LinkIncremental Condition="'$(Configuration)'=='Debug'">true</LinkIncremental>
+    <LinkIncremental Condition="'$(Configuration)'=='Release'">false</LinkIncremental>
+    <IntDir>$(GameRoot)out\theforge\$(Platform)\$(Configuration)\Intermediate\$(ProjectName)\</IntDir>
+    <OutDir>$(GameRoot)out\theforge\$(Platform)\$(Configuration)\$(ProjectName)\</OutDir>
+    <LibraryPath>$(TFBuildRoot)$(Platform)\$(Configuration);$(LibraryPath)</LibraryPath>
+    <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
+  </PropertyGroup>
+  <!-- ANTES do ItemDefinitionGroup abaixo, que herda os includes daqui. -->
+  <Import Project="$(CengineRoot)cengine.props" Condition="Exists('$(CengineRoot)cengine.props')" />
+  <Import Project="$(CommonRoot)src\TheForgeCommon\TheForgeCommon.props"
+          Condition="Exists('$(CommonRoot)src\TheForgeCommon\TheForgeCommon.props')" />
+  <Target Name="ConfereDeps" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(CengineRoot)cengine.props')"
+           Text="A cengine nao esta em '$(CengineRoot)', ou esta vazia. Rode o compilar.bat, ou: cmake -S . -B out/cmake" />
+    <!-- O Import acima e condicional para este erro poder aparecer: sem a
+         condicao, o MSBuild para antes de rodar qualquer alvo. -->
+    <Error Condition="!Exists('$(CommonRoot)src\TheForgeCommon\TheForgeCommon.props')"
+           Text="O casco nao esta em '$(CommonRoot)'. Rode o compilar.bat, ou: cmake -S . -B out/cmake" />
+  </Target>
+
+  <!-- Trocar de casco (`/p:CommonRoot`) tem de recompilar os shaders.
+
+       O compilador de shaders decide pela data dos arquivos que leu da ultima
+       vez, guardados com o caminho completo. Com outra pasta, os antigos seguem
+       intactos, ele conclui "em dia" e **o exe roda com os shaders do casco
+       anterior**, sem aviso. Aqui a lista e apagada quando a pasta muda. -->
+  <Target Name="CascoTrocou" BeforeTargets="FSL">
+    <PropertyGroup>
+      <CascoAnotado>$(IntDir)casco.txt</CascoAnotado>
+    </PropertyGroup>
+    <ReadLinesFromFile File="$(CascoAnotado)" Condition="Exists('$(CascoAnotado)')">
+      <Output TaskParameter="Lines" PropertyName="CascoDosShaders" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <ListaDeShaders Include="@(FSLShader->'%(OutDir)\%(Filename)%(Extension).deps')" />
+    </ItemGroup>
+    <Delete Files="@(ListaDeShaders)" Condition="'$(CascoDosShaders)' != '$(CommonRoot)'" />
+    <WriteLinesToFile File="$(CascoAnotado)" Lines="$(CommonRoot)" Overwrite="true"
+                      Condition="'$(CascoDosShaders)' != '$(CommonRoot)'" />
+  </Target>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>
+      </PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(TheForgeRoot);$(GameRoot)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- O The-Forge compila com /GR- e sem /EH, mas o jogo precisa dos dois:
+           a cengine lanca std::invalid_argument nas factories. -->
+      <RuntimeTypeInfo>true</RuntimeTypeInfo>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <LanguageStandard>stdcpplatest</LanguageStandard>
+      <!-- u8"" -> const char* nos headers do The-Forge; o char8_t do C++20
+           proibe — /Zc:char8_t- restaura o comportamento antigo. -->
+      <AdditionalOptions>/Zc:char8_t- %(AdditionalOptions)</AdditionalOptions>
+      <SuppressStartupBanner>true</SuppressStartupBanner>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
+      <AdditionalDependencies>
+        Xinput9_1_0.lib;
+        ws2_32.lib;
+        xaudio2.lib;
+        Renderer.lib;
+        OS.lib;
+        %(AdditionalDependencies);
+      </AdditionalDependencies>
+      <AdditionalOptions>/ignore:4099</AdditionalOptions>
+    </Link>
+    <Manifest>
+      <AdditionalManifestFiles>$(TFBuildRoot)dpi-aware.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
+    </Manifest>
+    <!-- Sobrescreve os eventos do Examples.x64.props (que assumem output na
+         arvore do The-Forge). -->
+    <PreLinkEvent>
+      <Command>
+        if exist "$(TFBuildRoot)$(Platform)\$(Configuration)\OS\Shaders\" xcopy /Y /S /D "$(TFBuildRoot)$(Platform)\$(Configuration)\OS\Shaders\*" "$(OutDir)Shaders\"
+        if exist "$(TFBuildRoot)$(Platform)\$(Configuration)\OS\CompiledShaders\" xcopy /Y /S /D "$(TFBuildRoot)$(Platform)\$(Configuration)\OS\CompiledShaders\*" "$(OutDir)CompiledShaders\"
+      </Command>
+    </PreLinkEvent>
+    <PostBuildEvent>
+      <Command>
+        xcopy "$(TheForgeRoot)Common_3\Graphics\ThirdParty\OpenSource\VulkanSDK\bin\Win32\*.dll" "$(OutDir)" /S /Y /D
+        xcopy "$(TheForgeRoot)Common_3\Graphics\ThirdParty\OpenSource\VulkanSDK\bin\Win32\*.json" "$(OutDir)" /S /Y /D
+        xcopy "$(TheForgeRoot)Common_3\Graphics\ThirdParty\OpenSource\ags\ags_lib\lib\amd_ags_x64.dll" "$(OutDir)amd_ags_x64.dll"* /S /Y /D
+        xcopy "$(TheForgeRoot)Common_3\Graphics\ThirdParty\OpenSource\DirectXShaderCompiler\bin\x64\dxcompiler.dll" "$(OutDir)dxcompiler.dll"* /S /Y /D
+        xcopy "$(TheForgeRoot)Common_3\Graphics\ThirdParty\OpenSource\Direct3d12Agility\bin\x64\*.dll" "$(OutDir)"* /S /Y /D
+        xcopy "$(TheForgeRoot)Common_3\Graphics\ThirdParty\OpenSource\winpixeventruntime\bin\WinPixEventRuntime.dll" "$(OutDir)WinPixEventRunTime.dll"* /S /Y /D
+        rem PathStatement PROPRIO: os mounts do The-Forge assumem o exe dentro
+        rem da arvore dele; o nosso aponta para ../The-Forge a partir do
+        rem out/theforge deste repo (repos irmaos no workspace).
+        xcopy /Y /D "..\src\$(ProjectName)\PathStatement.txt" "$(OutDir)"
+        xcopy /Y /D "..\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)"
+        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)gpu.data*" /Y /D
+
+        if not exist "$(OutDir)PipelineCaches\" mkdir "$(OutDir)PipelineCaches\"
+        if not exist "$(OutDir)Screenshots\" mkdir "$(OutDir)Screenshots\"
+        if not exist "$(OutDir)Debug\" mkdir "$(OutDir)Debug\"
+        if not exist "$(OutDir)Scripts\" mkdir "$(OutDir)Scripts\"
+      </Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup>
+    <FSLShader>
+      <OutDir>$(OutDir)Shaders</OutDir>
+      <BinaryOutDir>$(OutDir)CompiledShaders</BinaryOutDir>
+      <Compile>true</Compile>
+      <Language>DIRECT3D12</Language>
+    </FSLShader>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="$(TheForgeRoot)Common_3\Tools\ForgeShadingLanguage\VS\fsl.targets" />
+  </ImportGroup>
+</Project>

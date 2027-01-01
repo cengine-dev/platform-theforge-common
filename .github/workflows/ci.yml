@@ -21,3 +21,23 @@ jobs:
       - run: cmake -S test -B out/test -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build out/test --config Release --parallel
       - run: ctest --test-dir out/test -C Release --output-on-failure
+
+  # A documentacao em dia, e o jogo do `modelo/` com as regras passando nos testes dele.
+  modelo:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: casco
+      - uses: actions/checkout@v4
+        with:
+          repository: cengine-dev/cengine
+          path: cengine
+      - run: node cengine/tools/api.js --conferir casco
+      - run: node cengine/tools/conferir-docs.js casco
+      - run: node casco/tools/novo-jogo.js jogo "Jogo de Prova"
+      - run: >
+          cmake -S jogo -B out -DCMAKE_BUILD_TYPE=Release
+          -DFETCHCONTENT_SOURCE_DIR_CENGINE=$PWD/cengine -DFETCHCONTENT_SOURCE_DIR_PLATFORM-THEFORGE-COMMON=$PWD/casco
+      - run: cmake --build out --parallel
+      - run: ctest --test-dir out --output-on-failure
