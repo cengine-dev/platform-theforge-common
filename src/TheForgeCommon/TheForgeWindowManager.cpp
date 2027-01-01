@@ -20,6 +20,8 @@
 #include "ForgeConferencia.h"
 #include "ForgeTrava.h"
 #include "ForgeUi.h"
+#include <cengine/core/Profiler.hpp>
+
 #include "RelogioDaPlaca.h"
 #include "RelogioDoQuadro.h"
 
@@ -563,7 +565,7 @@ TheForgeWindowManager::TheForgeWindowManager(const TheForgeWindowDesc& desc):
     m_desc.mesh.frameCount = kDataBufferCount;
     m_desc.skeleton.frameCount = kDataBufferCount;
     gDepthEnabled = m_desc.depth.enabled;
-    gEsperarATela = m_desc.esperarATela;
+    gEsperarATela = m_desc.esperarATela && !cengine::core::profiler().on(); // esperando a tela, o quadro mede sempre 16,7 ms
     gClearDepth = m_desc.depth.clearDepth;
     gClearColor[0] = m_desc.clearColor[0];
     gClearColor[1] = m_desc.clearColor[1];
@@ -846,6 +848,15 @@ void TheForgeWindowManager::update()
     gFrameCmd = gFrameElem.pCmds[0];
     beginCmd(gFrameCmd);
     forgetempo::placa().abrir(gFrameCmd, gFrameIndex);
+    if (cengine::core::Profiler& medida = cengine::core::profiler(); medida.on())
+    {
+        const forgetempo::Desenho& d = forgetempo::relogio().ultimoDesenho(); // o de dois quadros atras
+        medida.time("placa", d.quadro);
+        medida.time("placa: sombra", d.sombra);
+        medida.time("placa: corpos", d.corpos);
+        medida.time("placa: halo", d.halo);
+        medida.time("placa: tela", d.tela);
+    }
     if (forgetrava::placa().abrir(gFrameCmd->mDx.pCmdList, gFrameIndex))
     {
         LOGF(eINFO, "[trava] registro ligado: no primeiro quadro a placa anotou %s", forgetrava::placa().resumo().c_str());
