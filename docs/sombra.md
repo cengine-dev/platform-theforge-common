@@ -43,6 +43,8 @@ Na borda da área de perto as duas se misturam, sem linha.
 Não há o que ligar: o casco mede cada malha ao carregá-la, e o que está fora da vista não vai para a placa. Vale para
 toda cena, e a imagem é a mesma.
 
+- **Quem desenha primeiro é o menor corpo,** seja qual for a ordem em que você pede. A imagem não muda, e evita uma trava da
+  placa (task 50 do casco).
 - **A sombra se escolhe pela luz,** e não pela câmera: quem está atrás de você ainda faz sombra à sua frente.
 - **Com esqueleto,** o tamanho acompanha a pose. Um braço erguido não some.
 - **`forgemesh::lastFrameStats().foraDaVista`** diz quantos ficaram de fora.

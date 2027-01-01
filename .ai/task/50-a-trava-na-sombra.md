@@ -50,6 +50,29 @@ cinco em cinco não parece acaso.
    **Mais uma trava às 19:54**, na fase 5, jogando com o casco 0.54.0: de novo em 'sombra' (marcas 11 a 37 de 111, a sombra de
    perto). São nove lidas, e as nove nesse passe.
 
+3. **A ordem dos desenhos (2026-12-31, à noite).** Com a sombra repetida 12 vezes por quadro, toda trava lida para na
+   **primeira** das 12, por volta das marcas 14 a 63 de umas 800. O suspeito deixa de ser a sombra e passa a ser o começo do
+   quadro. Uma tentativa por branch, a fase 6 em voltas de 1 min:
+
+   | revezamento | versão | travas | voltas |
+   |---|---|---|---|
+   | C | `trava/1-aquecer`: a primeira sombra vai para um mapa que ninguém lê | 8 | 25 |
+   | C | `trava/2-sem-descanso`: sem esperar o monitor | 0 | 25 |
+   | C | `trava/3-rampa`: a sombra do menor corpo para o maior | 0 | 25 |
+   | D | `trava/0-ensaio`: a base, sem mudança | 4 | 30 |
+   | D | `trava/3-rampa` | 0 | 30 |
+   | E, igual ao D | `trava/0-ensaio` | 3 | 30 |
+   | E, igual ao D | `trava/3-rampa` | 0 | 30 |
+
+   No C, a 1 tem o mapa a mais e não serve de base para as outras; por isso o D e o E,
+   em que só a ordem muda. Somados, 7 travas em 60 voltas contra 0 em 60: a chance de ser acaso é de 1 em 154.
+
+   A causa continua sem prova: a suspeita é a placa falhar ao sair do repouso direto para desenhos grandes. Isso combina com
+   a 2 não travar, mas a 2 não foi comparada com a base. A queda do diorama, entre cubos e no meio da sombra, não se encaixa.
+
+   **Correção proposta (`trava/4-correcao`):** `ordenarSombra`, do menor corpo para o maior. A imagem não muda. Entrou
+   na 0.54.1. Ainda não foi jogada no uso normal, que é o que decide: por isso esta tarefa continua aberta.
+
 ## Já descartado, lendo o código
 
 - O mapa ligado para leitura enquanto é escrito: ele mora no conjunto do material, que o passe de sombra não liga.

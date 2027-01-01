@@ -94,6 +94,7 @@ inline void init(Renderer* renderer, const MeshBatcherDesc& desc)
     detalhe::gVagasDeMaterial.iniciar(desc.maxMaterials);
     detalhe::gMaterialTransparente.assign(desc.maxMaterials, false);
     detalhe::gOpacosDoQuadro.reserve(desc.maxInstances);
+    detalhe::gOrdemDaSombra.reserve(desc.maxInstances);
     detalhe::gTransparentesDoQuadro.reserve(desc.maxInstances);
     forgebillboard::iniciar(desc.maxBillboards, desc.frameCount);
 

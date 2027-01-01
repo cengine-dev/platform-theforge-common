@@ -98,6 +98,19 @@ inline void executar(const Pedido& p, Pipeline* const* pipelines, const bool com
     return !gModo.descartar || touches(vista, p.tamanho);
 }
 
+/// A ordem da sombra: do menor corpo para o maior. So a profundidade se grava, entao a imagem e a mesma em
+/// qualquer ordem. Existe por medicao (task 50): a placa do dono travava quando o quadro comecava pelos grandes.
+inline void ordenarSombra()
+{
+    gOrdemDaSombra.clear();
+    for (const Pedido& p : gOpacosDoQuadro)
+    {
+        gOrdemDaSombra.push_back(&p);
+    }
+    std::stable_sort(gOrdemDaSombra.begin(), gOrdemDaSombra.end(),
+                     [](const Pedido* a, const Pedido* b) { return gMalhas[a->malha]->mIndexCount < gMalhas[b->malha]->mIndexCount; });
+}
+
 /// Desenha o que a cena pediu, na ordem que a imagem exige: o mapa de sombra, os
 /// opacos, os transparentes do mais longe para o mais perto, e os billboards.
 ///
@@ -130,6 +143,10 @@ inline void executarFila()
     escreverQuadro(comSombra, daLuz, vista);
 
     gCurrent.sombras = 0;
+    if (comSombra[kPerto] || comSombra[kLonge])
+    {
+        ordenarSombra();
+    }
     for (uint32_t i = 0; i < kMapasDeSombra; ++i)
     {
         if (!comSombra[i])
@@ -138,11 +155,11 @@ inline void executarFila()
         }
         forgetrava::placa().trecho(i == kPerto ? "sombra" : "sombra de longe");
         abrirMapaDeSombra(gMapasDeSombra[i]);
-        for (const Pedido& p : gOpacosDoQuadro)
+        for (const Pedido* p : gOrdemDaSombra)
         {
-            if (aparece(p, daLuzPraFrente[i]))
+            if (aparece(*p, daLuzPraFrente[i]))
             {
-                executar(p, gPipelinesDeSombra, false, i * gDesc.frameCount + gFrameIndex);
+                executar(*p, gPipelinesDeSombra, false, i * gDesc.frameCount + gFrameIndex);
                 ++gCurrent.sombras;
             }
         }

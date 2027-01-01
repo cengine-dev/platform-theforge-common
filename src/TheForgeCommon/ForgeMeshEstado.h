@@ -218,6 +218,7 @@ struct Pedido
 };
 inline std::vector<Pedido> gOpacosDoQuadro;
 inline std::vector<Pedido> gTransparentesDoQuadro;
+inline std::vector<const Pedido*> gOrdemDaSombra; // os opacos, do menor corpo para o maior
 inline bool                gFilaExecutada = false;
 
 // **Um conjunto por FREQUENCIA** (task 18). Ate a 0.22.1 havia um so, chamado
