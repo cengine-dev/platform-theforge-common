@@ -530,7 +530,7 @@ inline void setTime(const ActorHandle h, const float segundos)
     return a ? a->objeto.mRig->mNumJoints : 0u;
 }
 
-// Mexer na pose depois da animacao (task 52, EXPERIMENTAL), daqui ate o `stats`.
+// Mexer na pose depois da animacao (task 52), daqui ate o `stats`.
 //
 //     const forgeanim::Limb perna = forgeanim::findLimb(rig, "coxa_d", "canela_d", "pe_d"); // uma vez
 //     forgeanim::update(ator, dt);
@@ -586,8 +586,7 @@ inline bool bendLimb(const ActorHandle h, const Limb& membro, const cengine::mat
     const auto b = cengine::math3d::bend(jointPosition(h, membro.root), jointPosition(h, membro.mid), jointPosition(h, membro.end), alvo, para);
     rotateJoint(h, membro.root, b.upper);
     rotateJoint(h, membro.mid, b.lower);
-    const cengine::math3d::Quat giro = b.lower * b.upper;
-    rotateJoint(h, membro.end, { -giro.x, -giro.y, -giro.z, giro.w });
+    rotateJoint(h, membro.end, inverse(b.lower * b.upper));
     return b.reached;
 }
 

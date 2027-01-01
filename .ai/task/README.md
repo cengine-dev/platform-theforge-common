@@ -60,6 +60,7 @@ The Forge usado pelos jogos de estudo.
 | 51 | [Revisão do ciclo da primeira pessoa](51-revisao-da-primeira-pessoa.md) | **done** (0.52.1) | Plataforma |
 | 52 | [Uma perna que alcança](52-uma-perna-que-alcanca.md) | **done** | Plataforma / animação |
 | 53 | [Os pés no chão](53-os-pes-no-chao.md) | **done** | Plataforma / animação |
+| 54 | [Revisão do ciclo dos pés](54-revisao-dos-pes.md) | in-progress | Plataforma |
 
 ## As tres tasks de DIVIDA (15-17), registradas em 2026-09-06
 

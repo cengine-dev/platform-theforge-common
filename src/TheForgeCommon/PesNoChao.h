@@ -1,6 +1,6 @@
 #pragma once
 
-// Os pes de um ator no chao torto (task 53, EXPERIMENTAL): le as pernas que a animacao deixou, pergunta ao
+// Os pes de um ator no chao torto (task 53): le as pernas que a animacao deixou, pergunta ao
 // `cengine::collision3d::Feet` onde cada pe vai, e dobra as pernas ate la.
 //
 //     forgeanim::update(ator, dt);
@@ -31,7 +31,6 @@ inline cengine::collision3d::Feet::Pose plantFeet(const ActorHandle h, const std
 {
     using namespace cengine::collision3d;
     using cengine::math3d::rotate;
-    using Giro = cengine::math3d::Quat;
     constexpr cengine::math3d::Vec3 kAFrente = { 0.0f, 0.0f, 1.0f };
 
     const std::size_t             quantas = std::min(legs.size(), Feet::kMost);
@@ -44,7 +43,7 @@ inline cengine::collision3d::Feet::Pose plantFeet(const ActorHandle h, const std
     }
     const Feet::Pose pose = feet.plant(std::span(pernas).first(quantas), rotate(body.rotation, kAFrente), body.position.y, solids, dt, settings, standing);
 
-    const Giro volta = { -body.rotation.x, -body.rotation.y, -body.rotation.z, body.rotation.w };
+    const auto volta = inverse(body.rotation);
     const auto baixo = body.position + cengine::math3d::Vec3{ 0.0f, pose.drop, 0.0f };
     for (std::size_t i = 0; i < quantas; ++i)
     {

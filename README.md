@@ -26,7 +26,7 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 - [Sombra](docs/sombra.md): uma area ou duas, e o que nao se desenha
 - [Quando algo da errado](docs/quando-algo-da-errado.md): o quadro lento, a placa que trava e o comando errado
 
-## Conteudo (0.54.0)
+## Conteudo (0.54.1)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -41,6 +41,14 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.54.1
+
+A revisao que fecha o ciclo dos pes na ladeira (task 54). **Quem usa a animacao requer cengine >= 0.47.0.** Nada muda no que se ve.
+
+- O `bendLimb`, o `rotateJoint` e o `plantFeet` deixam de ser experimentais. A ficha: `docs/pes-no-chao.md`, na cengine.
+- **A sombra desenha do menor corpo para o maior** (task 50). A imagem e a mesma, e no ensaio a placa deixou de travar: 7
+  travas em 60 voltas com a ordem antiga, nenhuma em 60 com a nova. Falta confirmar jogando.
 
 ### Novo na 0.54.0
 
