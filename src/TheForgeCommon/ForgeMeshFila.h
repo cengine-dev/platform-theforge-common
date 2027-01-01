@@ -128,8 +128,8 @@ inline void desenharOrdem(Rampa& rampa, Pipeline* const* pipelines, const bool c
 }
 
 /// Poe em `gOrdem` os que fazem sombra neste mapa, da malha mais leve para a mais pesada. So a profundidade se
-/// grava, entao a imagem e a mesma em qualquer ordem. Existe por medicao (task 50): a placa do dono travava
-/// quando o quadro comecava pelos pesados.
+/// grava, entao a imagem e a mesma em qualquer ordem. Comecar pelos leves e precaucao: sozinho nao impediu a
+/// placa de travar (task 50).
 inline void ordenarSombra(const cengine::math3d::Frustum& daLuz)
 {
     gOrdem.clear();

@@ -1,0 +1,18 @@
+// O fragmento do mapa de sombra. Ele nao muda nada na imagem: existe porque, sem nenhum, a placa do dono
+// travava desenhando malhas pesadas (task 50). Sem o `discard`, que nunca acontece, o compilador o jogaria fora.
+
+STRUCT(VSOutput)
+{
+    DATA(float4, Position, SV_Position);
+};
+
+ROOT_SIGNATURE(DefaultRootSignature)
+void PS_MAIN(VSOutput In)
+{
+    INIT_MAIN;
+    if (In.Position.x < -1.0f) // o mapa comeca em zero
+    {
+        discard;
+    }
+    RETURN();
+}

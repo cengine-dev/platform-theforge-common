@@ -73,6 +73,25 @@ cinco em cinco não parece acaso.
    **Correção proposta (`trava/4-correcao`):** `ordenarSombra`, do menor corpo para o maior. A imagem não muda. Entrou
    na 0.54.1. Ainda não foi jogada no uso normal, que é o que decide: por isso esta tarefa continua aberta.
 
+4. **O fragmento (2027-01-01).** A ordem não bastava: com ela e o desenho novo (0.55.0), travou de novo na fase 6, e agora em
+   `fosso/lajes.bin` no **fim** da sombra (30 de 65). Juntando todas as travas lidas dessa fase, a placa estava sempre nela, a
+   malha mais pesada, ou na vizinha. O passe dos opacos desenha a mesma malha logo depois, e ali nunca travou. A diferença entre
+   os dois é o shader de fragmento, a peça 1 do passo 2. De minuto em minuto, na mesma tarde:
+
+   | versão | travas | voltas |
+   |---|---|---|
+   | 0.55.0 | 6 | 8 |
+   | 0.55.0 com o fragmento na sombra (`trava/5-fragmento`) | 0 | 8 |
+
+   A chance de ser acaso é de 1 em 286. Entrou na 0.55.1, com a imagem idêntica, e custa de 0,16 a 0,55 ms.
+
+   **O que não se sabe:** por que a placa trava sem ele. Parece defeito da placa ou do driver dela, porque os comandos são válidos e
+   ela já travava em outros programas. A 0.55.0 travava bem mais que as de antes (7 em 60 voltas), mas em outro dia:
+   pode ser o desenho novo, pode ser a rajada.
+
+   **Confirmação, no mesmo dia (12:58 a 13:47),** com três voltas corrigidas para cada uma sem: **0 travas em 28 voltas** com a 0.55.1,
+   e 4 em 9 com a 0.55.0. Somados os dois ensaios, 0 em 36 contra 10 em 17. Falta o uso normal.
+
 ## Já descartado, lendo o código
 
 - O mapa ligado para leitura enquanto é escrito: ele mora no conjunto do material, que o passe de sombra não liga.

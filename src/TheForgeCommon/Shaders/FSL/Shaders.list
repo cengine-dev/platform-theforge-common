@@ -34,6 +34,10 @@
 #include "mesh_sombra.vert.fsl"
 #end
 
+#frag mesh_sombra.frag
+#include "mesh_sombra.frag.fsl"
+#end
+
 #vert mesh_skin_sombra.vert
 #include "mesh_skin_sombra.vert.fsl"
 #end

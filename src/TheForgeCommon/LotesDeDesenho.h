@@ -12,8 +12,8 @@ namespace forgemesh::detalhe {
 
 /// Quantos corpos o proximo comando do quadro pode levar: 1, 2, 4, 8...
 ///
-/// Existe por medicao (task 50): a placa do dono travava quando o quadro comecava com trabalho pesado. Um
-/// comando com mil corpos logo no comeco seria isso de volta, e dobrar aos poucos custa dez comandos.
+/// Precaucao (task 50): as travas da placa do dono foram todas no comeco do quadro, em desenhos pesados. Quem as
+/// parou foi o fragmento da sombra, e dobrar aos poucos custa so dez comandos.
 class Rampa
 {
 public:

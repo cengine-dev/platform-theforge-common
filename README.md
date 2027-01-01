@@ -26,7 +26,7 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 - [Sombra](docs/sombra.md): uma area ou duas, e o que nao se desenha
 - [Quando algo da errado](docs/quando-algo-da-errado.md): o quadro lento, a placa que trava e o comando errado
 
-## Conteudo (0.55.0)
+## Conteudo (0.55.1)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -41,6 +41,13 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.55.1
+
+**A trava da placa na sombra** (task 50). Nada muda na API nem na imagem.
+
+- O mapa de sombra ganhou um shader de fragmento que nao faz nada. No ensaio, 6 travas em 8 voltas sem ele e nenhuma em 8 com
+  ele. Custa de 0,16 a 0,55 ms da placa do dono. A ordem da 0.54.1 nao bastava.
 
 ### Novo na 0.55.0
 

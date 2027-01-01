@@ -1,5 +1,4 @@
-// O mapa de SOMBRA (task 24): a malha vista pela luz. So profundidade, e por isso
-// nao ha fragment shader.
+// O mapa de SOMBRA (task 24): a malha vista pela luz. So a profundidade se grava.
 
 #include "mesh.srt.h"
 #include "mesh_sombra_vertice.h.fsl"

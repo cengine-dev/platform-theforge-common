@@ -26,8 +26,9 @@ inline void criarShaders()
     }
     if (gDesc.shadowMapSize > 0 || gDesc.farShadowMapSize > 0)
     {
-        ShaderLoadDesc sombraDesc = {}; // sem fragment: so a profundidade
+        ShaderLoadDesc sombraDesc = {};
         sombraDesc.mVert.pFileName = "mesh_sombra.vert";
+        sombraDesc.mFrag.pFileName = "mesh_sombra.frag"; // so a profundidade se grava, mas sem ele a placa travava (task 50)
         addShader(gRenderer, &sombraDesc, &gShadersDeSombra[kSimples]);
         if (gDesc.skinning)
         {
