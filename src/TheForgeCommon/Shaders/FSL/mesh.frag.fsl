@@ -109,7 +109,12 @@ float4 PS_MAIN(PSInput In)
     // A sombra corta so a luz DIRETA: a ambiente chega de todo lado, e e ela que
     // impede a sombra de ser preta. A normal e a do vertice, e nao a do mapa: o
     // relevo pintado nao muda onde a superficie esta.
-    direta *= luzQueChega(In.Mundo, normalize(In.Normal));
+    //
+    // De costas para a luz nao ha o que cortar, e as leituras do mapa se poupam.
+    if (nDotL > 0.0f)
+    {
+        direta *= luzQueChega(In.Mundo, normalize(In.Normal));
+    }
 
     // Depois da sombra: ela e a da direcional, e nao corta estas.
     direta += luzesPontuais(In.Mundo, n) * (1.0f / PI);

@@ -43,8 +43,7 @@ struct MeshBatcherDesc
 
     /// Quantos objetos podem ser desenhados por quadro.
     ///
-    /// Cada um custa 256 bytes por quadro em voo (task 17): com 1024 sao 512 KB ao
-    /// todo. Estourou, dropa o desenho e loga uma vez -- e o `Stats::dropped` diz
+    /// Cada um custa 92 bytes por quadro em voo: com 1024 sao 188 KB ao todo. Estourou, dropa o desenho e loga uma vez -- e o `Stats::dropped` diz
     /// quanto sumiu, porque **corpo que some sem erro visivel e o pior jeito de
     /// errar**.
     uint32_t maxInstances = 1024;
@@ -81,9 +80,13 @@ struct MeshBatcherDesc
     /// A luz da cena pode passar de 1 sem ser cortada, e o `setTone` diz como ela chega a tela
     /// (task 43). **Nao e a tela HDR** dos monitores.
     ///
-    /// Custa uma imagem do tamanho da janela, com 8 bytes por ponto, e uma passada por ela a cada
+    /// Custa uma imagem do tamanho da janela, com 4 bytes por ponto, e uma passada por ela a cada
     /// quadro. Desligado, nada disso existe e a cena se desenha direto na tela.
     bool hdr = false;
+
+    /// A imagem do `hdr` com 16 bits por canal em vez de 11 (task 55). Pesa o dobro. A diferenca e de ate 3 niveis em 255,
+    /// nos tons claros: so se liga se um degrade largo, como um ceu, aparecer em faixas.
+    bool hdrPreciso = false;
 
     /// O que passa do teto da tela ganha um brilho em volta, e o `setHalo` o ajusta (task 44).
     /// Liga o `hdr` junto: sem ele nada passa do teto.
@@ -159,6 +162,7 @@ struct ModoDeConferencia
 struct Stats
 {
     uint32_t draws = 0;      // pedidos pela cena
+    uint32_t comandos = 0; // em quantos comandos a placa os recebeu: iguais vao juntos
     uint32_t foraDaVista = 0; // destes, os que nao foram a placa: ninguem os veria
     uint32_t dropped = 0; // objetos e billboards perdidos por lote cheio
     uint32_t sombras = 0; // objetos desenhados nos mapas de sombra: com dois mapas, cada um conta duas vezes

@@ -21,7 +21,8 @@ forgemesh::setTone({ .exposure = 1.2f });     // opcional, vale até a próxima 
 | `exposure` | 1 | multiplica toda a luz, como a abertura de uma câmera |
 | `knee` | 0,8 | onde a compressão começa. Menor suaviza mais cedo, e escurece os tons claros. Em 1, corta como antes |
 
-**Quanto custa.** De 0,3 a 0,7 ms, e uma imagem de 8 bytes por ponto (7 MB).
+**Quanto custa.** 0,2 ms, e uma imagem de 4 bytes por ponto (3,5 MB). Se um degradê largo, como um céu, aparecer em
+faixas, o `mesh.hdrPreciso` usa 8 bytes por ponto: custa mais 0,3 ms, somando o halo.
 
 **Quando não usar.** Se nenhuma luz da cena passa de 1, a imagem sai igual e o custo fica.
 
@@ -45,7 +46,7 @@ fogo.color[0] = 3.5f;                         // um billboard só tem halo se a 
 | `strength` | 1 | a força. Zero desliga, e a placa não faz nada |
 | `size` | 0,8 | de 0, colado em quem brilha, a 1, espalhado |
 
-**Quanto custa.** 0,4 ms, e mais um terço da imagem do `hdr`.
+**Quanto custa.** 0,2 ms, e mais um terço da imagem do `hdr`.
 
 **Quando não usar.** Em tudo. O halo chama o olho: na arena ele é só do fogo e das explosões, para o
 perigo se destacar.

@@ -1,0 +1,11 @@
+#ifndef FORGEMESH_OBJETO_H
+#define FORGEMESH_OBJETO_H
+
+// Do espaco do objeto para o mundo. A sombra e a cor usam esta mesma conta: com duas, a sombra podia
+// descolar do corpo. Precisa do `mesh.srt.h` incluido antes.
+float4 pontoNoMundo(DadosDoObjeto objeto, float3 p)
+{
+    return float4(objeto.x.xyz * p.x + objeto.y.xyz * p.y + objeto.z.xyz * p.z + objeto.origem.xyz, 1.0f);
+}
+
+#endif

@@ -6,7 +6,9 @@
 
 #include "ForgeMeshRecursos.h"
 #include "ForgeMeshSombra.h"
+#include "LotesDeDesenho.h"
 #include "LuzAmbiente.h"
+#include "RelogioDaPlaca.h"
 
 namespace forgemesh {
 
@@ -72,24 +74,51 @@ inline void escreverQuadro(const bool (&comSombra)[kMapasDeSombra], const mat4 (
     }
 }
 
-/// Um desenho. `comMaterial` falso no passe de sombra, que nao le o conjunto dele. `quadro`: qual dos
-/// conjuntos PerFrame.
-inline void executar(const Pedido& p, Pipeline* const* pipelines, const bool comMaterial, const uint32_t quadro)
+/// Desenha os corpos de `gOrdem`, nesta ordem, com os iguais vizinhos num comando so. `comMaterial` falso no
+/// passe de sombra, que nao le o conjunto dele. `quadro`: qual dos conjuntos PerFrame.
+inline void desenharOrdem(Rampa& rampa, Pipeline* const* pipelines, const bool comMaterial, const uint32_t quadro)
 {
-    Geometry* g = gMalhas[p.malha];
-    forgetrava::placa().objeto(gNomesDeMalha[p.malha]);
-    cmdBindPipeline(gCmd, pipelines[p.variante]);
-    cmdBindDescriptorSet(gCmd, quadro, gConjuntoDoQuadro);
-    // Trocar o material de um objeto e trocar este indice -- **a geometria nao
-    // volta a passar**, que e o criterio 4 da task 12.
-    if (comMaterial)
+    if (gOrdem.empty())
     {
-        cmdBindDescriptorSet(gCmd, p.material, gConjuntoDeMaterial);
+        return;
     }
-    cmdBindDescriptorSet(gCmd, p.objeto, gConjuntoDoObjeto);
-    cmdBindVertexBuffer(gCmd, 1, &g->pVertexBuffers[0], g->mVertexStrides, NULL);
-    cmdBindIndexBuffer(gCmd, g->pIndexBuffer, g->mIndexType, 0);
-    cmdDrawIndexed(gCmd, g->mIndexCount, 0, 0);
+    const uint32_t comeco = gOrdemUsada;
+    uint32_t*      numeros = (uint32_t*)gBufDaOrdem[gFrameIndex]->pCpuMappedAddress + comeco;
+    for (const Pedido* p : gOrdem)
+    {
+        *numeros++ = p->objeto;
+    }
+    gOrdemUsada += (uint32_t)gOrdem.size();
+
+    const auto iguais = [comMaterial](const Pedido* a, const Pedido* b) { return a->malha == b->malha && (!comMaterial || a->material == b->material); };
+    const Pedido* antes = NULL; // o que ja esta ligado nao se liga de novo
+    emLotes(gOrdem, rampa, iguais, [&](const std::size_t primeiro, const uint32_t quantos) {
+        const Pedido& p = *gOrdem[primeiro];
+        Geometry*     g = gMalhas[p.malha];
+        forgetrava::placa().objeto(gNomesDeMalha[p.malha], quantos);
+        if (antes == NULL || antes->variante != p.variante)
+        {
+            cmdBindPipeline(gCmd, pipelines[p.variante]);
+            cmdBindDescriptorSet(gCmd, quadro, gConjuntoDoQuadro);
+            antes = NULL;
+        }
+        // Trocar o material de um objeto e trocar este indice -- **a geometria nao
+        // volta a passar**, que e o criterio 4 da task 12.
+        if (comMaterial && (antes == NULL || antes->material != p.material))
+        {
+            cmdBindDescriptorSet(gCmd, p.material, gConjuntoDeMaterial);
+        }
+        if (antes == NULL || antes->malha != p.malha)
+        {
+            Buffer*        buffers[] = { g->pVertexBuffers[0], gBufDaOrdem[gFrameIndex] };
+            const uint32_t passos[] = { g->mVertexStrides[0], (uint32_t)sizeof(uint32_t) };
+            cmdBindVertexBuffer(gCmd, 2, buffers, passos, NULL);
+            cmdBindIndexBuffer(gCmd, g->pIndexBuffer, g->mIndexType, 0);
+        }
+        cmdDrawIndexedInstanced(gCmd, g->mIndexCount, 0, quantos, 0, comeco + (uint32_t)primeiro);
+        antes = &p;
+        ++gCurrent.comandos;
+    });
 }
 
 /// Vai para a placa? So o que esta fora da vista, por inteiro, nao vai (task 49).
@@ -98,17 +127,38 @@ inline void executar(const Pedido& p, Pipeline* const* pipelines, const bool com
     return !gModo.descartar || touches(vista, p.tamanho);
 }
 
-/// A ordem da sombra: do menor corpo para o maior. So a profundidade se grava, entao a imagem e a mesma em
-/// qualquer ordem. Existe por medicao (task 50): a placa do dono travava quando o quadro comecava pelos grandes.
-inline void ordenarSombra()
+/// Poe em `gOrdem` os que fazem sombra neste mapa, da malha mais leve para a mais pesada. So a profundidade se
+/// grava, entao a imagem e a mesma em qualquer ordem. Existe por medicao (task 50): a placa do dono travava
+/// quando o quadro comecava pelos pesados.
+inline void ordenarSombra(const cengine::math3d::Frustum& daLuz)
 {
-    gOrdemDaSombra.clear();
+    gOrdem.clear();
     for (const Pedido& p : gOpacosDoQuadro)
     {
-        gOrdemDaSombra.push_back(&p);
+        if (aparece(p, daLuz))
+        {
+            gOrdem.push_back(&p);
+        }
     }
-    std::stable_sort(gOrdemDaSombra.begin(), gOrdemDaSombra.end(),
-                     [](const Pedido* a, const Pedido* b) { return gMalhas[a->malha]->mIndexCount < gMalhas[b->malha]->mIndexCount; });
+    std::stable_sort(gOrdem.begin(), gOrdem.end(), [](const Pedido* a, const Pedido* b) {
+        const uint32_t pesoA = gMalhas[a->malha]->mIndexCount;
+        const uint32_t pesoB = gMalhas[b->malha]->mIndexCount;
+        return pesoA != pesoB ? pesoA < pesoB : a->malha < b->malha;
+    });
+}
+
+/// Poe em `gOrdem` os opacos, com os iguais lado a lado, e cada grupo do mais perto para o mais longe: o que
+/// fica atras de outro ja nao se pinta. A imagem nao depende disto, porque a profundidade resolve quem fica na frente.
+inline void ordenarOpacos()
+{
+    gOrdem.clear();
+    for (const Pedido& p : gOpacosDoQuadro)
+    {
+        gOrdem.push_back(&p);
+    }
+    std::stable_sort(gOrdem.begin(), gOrdem.end(), [](const Pedido* a, const Pedido* b) {
+        return std::tie(a->variante, a->malha, a->material, a->longe) < std::tie(b->variante, b->malha, b->material, b->longe);
+    });
 }
 
 /// Desenha o que a cena pediu, na ordem que a imagem exige: o mapa de sombra, os
@@ -143,10 +193,9 @@ inline void executarFila()
     escreverQuadro(comSombra, daLuz, vista);
 
     gCurrent.sombras = 0;
-    if (comSombra[kPerto] || comSombra[kLonge])
-    {
-        ordenarSombra();
-    }
+    forgetempo::placa().comecar(gCmd, forgetempo::Trecho::Sombra);
+    gOrdemUsada = 0;
+    Rampa rampa;
     for (uint32_t i = 0; i < kMapasDeSombra; ++i)
     {
         if (!comSombra[i])
@@ -155,41 +204,45 @@ inline void executarFila()
         }
         forgetrava::placa().trecho(i == kPerto ? "sombra" : "sombra de longe");
         abrirMapaDeSombra(gMapasDeSombra[i]);
-        for (const Pedido* p : gOrdemDaSombra)
-        {
-            if (aparece(*p, daLuzPraFrente[i]))
-            {
-                executar(*p, gPipelinesDeSombra, false, i * gDesc.frameCount + gFrameIndex);
-                ++gCurrent.sombras;
-            }
-        }
+        ordenarSombra(daLuzPraFrente[i]);
+        desenharOrdem(rampa, gPipelinesDeSombra, false, i * gDesc.frameCount + gFrameIndex);
+        gCurrent.sombras += (uint32_t)gOrdem.size();
     }
     fecharMapasDeSombra();
+    forgetempo::placa().acabar(gCmd, forgetempo::Trecho::Sombra);
+    forgetempo::placa().comecar(gCmd, forgetempo::Trecho::Corpos);
 
     // Os mapas de sombra ja usaram a lista inteira; daqui em diante so o que se ve.
     const auto escondido = [&vista](const Pedido& p) { return !aparece(p, vista.planos); };
     gCurrent.foraDaVista = (uint32_t)(std::erase_if(gOpacosDoQuadro, escondido) + std::erase_if(gTransparentesDoQuadro, escondido));
 
-    forgetrava::placa().trecho("opacos");
-    for (const Pedido& p : gOpacosDoQuadro)
+    const vec4                  linha = gViewProj.getRow(2);
+    const cengine::math3d::Vec3 fundo = { linha.getX(), linha.getY(), linha.getZ() };
+    for (std::vector<Pedido>* fila : { &gOpacosDoQuadro, &gTransparentesDoQuadro })
     {
-        executar(p, gPipelines, true, gFrameIndex);
+        for (Pedido& p : *fila)
+        {
+            p.longe = dot(fundo, p.origem);
+        }
     }
 
-    const vec4  linha = gViewProj.getRow(2);
-    const cengine::math3d::Vec3 fundo = { linha.getX(), linha.getY(), linha.getZ() };
-    const auto  distancia = [&fundo](const Pedido& p) { return dot(fundo, p.origem); };
+    forgetrava::placa().trecho("opacos");
+    ordenarOpacos();
+    desenharOrdem(rampa, gPipelines, true, gFrameIndex);
+
     std::stable_sort(gTransparentesDoQuadro.begin(), gTransparentesDoQuadro.end(),
-                     [&distancia](const Pedido& a, const Pedido& b)
-                     { return distancia(a) > distancia(b); });
+                     [](const Pedido& a, const Pedido& b) { return a.longe > b.longe; });
     forgetrava::placa().trecho("transparentes");
+    gOrdem.clear();
     for (const Pedido& p : gTransparentesDoQuadro)
     {
-        executar(p, gTransparentes, true, gFrameIndex);
+        gOrdem.push_back(&p);
     }
+    desenharOrdem(rampa, gTransparentes, true, gFrameIndex);
 
     forgetrava::placa().trecho("particulas");
     forgebillboard::desenharFila(gCmd, gFrameIndex, gViewProj, gConjuntoDoQuadro);
+    forgetempo::placa().acabar(gCmd, forgetempo::Trecho::Corpos);
     forgetrava::placa().trecho("textos e linhas");
 }
 
@@ -294,16 +347,15 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
         detalhe::gCurrent.juntas = detalhe::gJuntasUsadas;
     }
 
-    const uint32_t trecho = detalhe::gFrameIndex * detalhe::gDesc.maxInstances + detalhe::gUsadas;
-    uint8_t* const destinoDoObjeto = (uint8_t*)detalhe::gCbDoObjeto[detalhe::gFrameIndex]->pCpuMappedAddress +
-                                     (std::size_t)detalhe::gUsadas * detalhe::gPassoDoObjeto;
-    ++detalhe::gUsadas;
-
     // ---- o objeto ----
-    UniformeDoObjeto objeto = {};
-    objeto.modelo = model;
+    const uint32_t numero = detalhe::gUsadas++;
+    cengine::math3d::Mat4 mundo;
+    paraColunaMaior(model, mundo.m);
+    DadosDoObjeto objeto = {};
+    static_assert(offsetof(DadosDoObjeto, juntas) == sizeof(mundo), "as quatro colunas vem antes das juntas");
+    memcpy(&objeto, mundo.m, sizeof(mundo));
     objeto.juntas = uint4(primeiraJunta, 0u, 0u, 0u);
-    memcpy(destinoDoObjeto, &objeto, sizeof(objeto));
+    memcpy((DadosDoObjeto*)detalhe::gBufDeObjetos[detalhe::gFrameIndex]->pCpuMappedAddress + numero, &objeto, sizeof(objeto));
 
     // ---- o material ----
     //
@@ -314,13 +366,11 @@ inline void desenhar(const Handle h, const mat4& model, const MaterialHandle mat
 
     detalhe::Pedido pedido = {};
     pedido.malha = vaga;
-    pedido.objeto = trecho;
+    pedido.objeto = numero;
     pedido.material = slotDoMaterial;
     pedido.variante = variante;
     const vec3 origem = model.getTranslation();
     pedido.origem = { origem.getX(), origem.getY(), origem.getZ() };
-    cengine::math3d::Mat4 mundo;
-    paraColunaMaior(model, mundo.m);
     pedido.tamanho = transformed(mundo, tamanho);
     const bool transparente = temMaterial && detalhe::gMaterialTransparente[TabelaDeRecursos::vagaDe(material)];
     (transparente ? detalhe::gTransparentesDoQuadro : detalhe::gOpacosDoQuadro).push_back(pedido);

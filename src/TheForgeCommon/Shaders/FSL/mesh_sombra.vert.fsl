@@ -7,12 +7,13 @@
 STRUCT(VSInput)
 {
     DATA(float3, Position, POSITION);
+    DATA(uint, Objeto, TEXCOORD1); // por CORPO, e nao por vertice: qual dos `gObjetos`
 };
 
 ROOT_SIGNATURE(DefaultRootSignature)
 VSOutput VS_MAIN(VSInput In)
 {
     INIT_MAIN;
-    VSOutput Out = verticeDaSombra(In.Position);
+    VSOutput Out = verticeDaSombra(gObjetos[In.Objeto], In.Position);
     RETURN(Out);
 }

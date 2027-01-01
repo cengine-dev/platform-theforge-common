@@ -120,7 +120,7 @@ inline void carregar(Renderer* renderer, const ReloadDesc* reloadDesc, const Tin
         PipelineDesc desc = {};
         desc.mType = PIPELINE_TYPE_GRAPHICS;
         PIPELINE_LAYOUT_DESC(desc, NULL, SRT_LAYOUT_DESC(MeshSrtData, PerFrame),
-                             SRT_LAYOUT_DESC(MeshSrtData, PerBatch), SRT_LAYOUT_DESC(MeshSrtData, PerDraw));
+                             SRT_LAYOUT_DESC(MeshSrtData, PerBatch), NULL);
         TinyImageFormat       formato = cor;
         GraphicsPipelineDesc& g = desc.mGraphicsDesc;
         g.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;

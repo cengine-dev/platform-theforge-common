@@ -2,7 +2,7 @@
 #define FORGEMESH_POSE_H
 
 // A matriz do vertice na pose do quadro: a mistura das quatro juntas dele, em
-// quatro COLUNAS. Precisa do `mesh.srt.h` incluido antes.
+// quatro COLUNAS. `primeira`: a do corpo, em `gJuntas`. Precisa do `mesh.srt.h` incluido antes.
 struct Pose
 {
     float3 c0;
@@ -11,7 +11,7 @@ struct Pose
     float3 c3; // a translacao
 };
 
-Pose poseDoVertice(uint4 juntas, float4 pesos)
+Pose poseDoVertice(uint primeira, uint4 juntas, float4 pesos)
 {
     Pose p;
     p.c0 = float3(0.0f, 0.0f, 0.0f);
@@ -21,7 +21,7 @@ Pose poseDoVertice(uint4 juntas, float4 pesos)
     for (uint i = 0; i < 4; ++i)
     {
         // cada junta sao quatro colunas seguidas no buffer
-        uint  base = (gObjeto.juntas.x + juntas[i]) * 4;
+        uint  base = (primeira + juntas[i]) * 4;
         float peso = pesos[i];
         p.c0 += gJuntas[base + 0].xyz * peso;
         p.c1 += gJuntas[base + 1].xyz * peso;

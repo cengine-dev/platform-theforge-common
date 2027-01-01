@@ -115,6 +115,7 @@ Semaphore* pImageAcquiredSemaphore = NULL;
 // default e o caso de todos os jogos 2D.
 RenderTarget* pDepthBuffer = NULL;
 bool          gDepthEnabled = false;
+bool          gEsperarATela = true;
 float         gClearDepth = 1.0f;
 uint32_t   gFontID = 0;
 
@@ -495,7 +496,7 @@ void addGameSwapChain(const int32_t width, const int32_t height)
     swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_SRGB);
     swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
     swapChainDesc.mColorClearValue = { { gClearColor[0], gClearColor[1], gClearColor[2], gClearColor[3] } };
-    swapChainDesc.mEnableVsync = true; // aprendizado dos jogos: OFF e desperdicio de iGPU
+    swapChainDesc.mEnableVsync = gEsperarATela; // aprendizado dos jogos: OFF e desperdicio de iGPU
     addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 }
 
@@ -562,6 +563,7 @@ TheForgeWindowManager::TheForgeWindowManager(const TheForgeWindowDesc& desc):
     m_desc.mesh.frameCount = kDataBufferCount;
     m_desc.skeleton.frameCount = kDataBufferCount;
     gDepthEnabled = m_desc.depth.enabled;
+    gEsperarATela = m_desc.esperarATela;
     gClearDepth = m_desc.depth.clearDepth;
     gClearColor[0] = m_desc.clearColor[0];
     gClearColor[1] = m_desc.clearColor[1];

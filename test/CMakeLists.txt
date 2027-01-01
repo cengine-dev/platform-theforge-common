@@ -32,6 +32,7 @@ add_executable(casco_testes
     CurvaDeTomTest.cpp
     EsferasDaMalhaTest.cpp
     LoteDoQuadroTest.cpp
+    LotesDeDesenhoTest.cpp
     PassoDoCorpoTest.cpp
     LuzAmbienteTest.cpp
     LuzesPontuaisTest.cpp

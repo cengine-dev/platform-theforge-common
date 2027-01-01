@@ -4,15 +4,17 @@
 // O vertice visto pela LUZ, para o mapa de sombra. O par do `mesh_vertice.h.fsl`:
 // quem mudar a POSICAO la muda aqui, ou a sombra descola do corpo.
 
+#include "mesh_objeto.h.fsl"
+
 STRUCT(VSOutput)
 {
     DATA(float4, Position, SV_Position);
 };
 
-VSOutput verticeDaSombra(float3 posicao)
+VSOutput verticeDaSombra(DadosDoObjeto objeto, float3 posicao)
 {
     VSOutput Out;
-    Out.Position = mul(gQuadro.luzViewProj, mul(gObjeto.modelo, float4(posicao, 1.0f)));
+    Out.Position = mul(gQuadro.luzViewProj, pontoNoMundo(objeto, posicao));
     return Out;
 }
 

@@ -37,11 +37,9 @@ inline void criarShaders()
     }
 }
 
-/// PerFrame: camera, luz e as juntas de todos os corpos.
+/// PerFrame: camera, luz, os objetos e as juntas de todos os corpos.
 inline void criarConjuntoDoQuadro()
 {
-    const uint32_t quadros = gDesc.frameCount;
-
     // Um por quadro em voo, ou dois com o mapa de sombra de longe: ver `quadrosDoConjunto`.
     //
     // Eram `frameCount x maxInstances` ate a 0.22.1, porque a camera e a luz
@@ -52,56 +50,22 @@ inline void criarConjuntoDoQuadro()
     gCbDoQuadro =
         criarConstantBuffers(quadrosDoConjunto(), sizeof(UniformeDoQuadro), "ForgeMesh CB quadro");
 
-    gBufDeJuntas = (Buffer**)tf_calloc(quadros, sizeof(Buffer*));
-    for (uint32_t i = 0; i < quadros; ++i)
-    {
-        const uint32_t colunas = capacidadeDeJuntas() * 4u;
-        BufferLoadDesc juntas = {};
-        juntas.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
-        juntas.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-        juntas.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-        juntas.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        juntas.mDesc.mFirstElement = 0;
-        juntas.mDesc.mElementCount = colunas;
-        juntas.mDesc.mStructStride = sizeof(vec4);
-        juntas.mDesc.mSize = (uint64_t)colunas * sizeof(vec4);
-        juntas.mDesc.pName = "ForgeMesh juntas";
-        juntas.ppBuffer = &gBufDeJuntas[i];
-        addResource(&juntas, NULL);
-    }
+    gBufDeJuntas = criarBuffersDoQuadro(DESCRIPTOR_TYPE_BUFFER, capacidadeDeJuntas() * 4u, sizeof(vec4), "ForgeMesh juntas");
+    gBufDeObjetos = criarBuffersDoQuadro(DESCRIPTOR_TYPE_BUFFER, capacidadeDeObjetos(), sizeof(DadosDoObjeto), "ForgeMesh objetos");
+    // Cada corpo aparece no maximo uma vez em cada mapa de sombra, e uma na tela.
+    gBufDaOrdem = criarBuffersDoQuadro(DESCRIPTOR_TYPE_VERTEX_BUFFER, capacidadeDeObjetos() * (kMapasDeSombra + 1u), sizeof(uint32_t), "ForgeMesh ordem");
     waitForAllResourceLoads();
 
     for (uint32_t i = 0; i < quadrosDoConjunto(); ++i)
     {
-        DescriptorData p[2] = {};
+        DescriptorData p[3] = {};
         p[0].mIndex = SRT_RES_IDX(MeshSrtData, PerFrame, gQuadro);
         p[0].ppBuffers = &gCbDoQuadro[i];
         p[1].mIndex = SRT_RES_IDX(MeshSrtData, PerFrame, gJuntas);
-        p[1].ppBuffers = &gBufDeJuntas[i % quadros];
-        updateDescriptorSet(gRenderer, i, gConjuntoDoQuadro, 2, p);
-    }
-}
-
-/// PerDraw: a matriz de modelo, uma por (quadro x instancia).
-inline void criarConjuntoDosObjetos()
-{
-    const uint32_t trechos = gDesc.frameCount * gDesc.maxInstances;
-
-    DescriptorSetDesc objetoDesc = SRT_SET_DESC(MeshSrtData, PerDraw, trechos, 0);
-    addDescriptorSet(gRenderer, &objetoDesc, &gConjuntoDoObjeto);
-    gCbDoObjeto = criarBuffersDeObjeto(gDesc.frameCount, gDesc.maxInstances);
-    waitForAllResourceLoads();
-
-    for (uint32_t i = 0; i < trechos; ++i)
-    {
-        DescriptorDataRange trecho = {};
-        trecho.mOffset = (i % gDesc.maxInstances) * gPassoDoObjeto;
-        trecho.mSize = (uint32_t)sizeof(UniformeDoObjeto);
-        DescriptorData p = {};
-        p.mIndex = SRT_RES_IDX(MeshSrtData, PerDraw, gObjeto);
-        p.ppBuffers = &gCbDoObjeto[i / gDesc.maxInstances];
-        p.pRanges = &trecho;
-        updateDescriptorSet(gRenderer, i, gConjuntoDoObjeto, 1, &p);
+        p[1].ppBuffers = &gBufDeJuntas[i % gDesc.frameCount];
+        p[2].mIndex = SRT_RES_IDX(MeshSrtData, PerFrame, gObjetos);
+        p[2].ppBuffers = &gBufDeObjetos[i % gDesc.frameCount];
+        updateDescriptorSet(gRenderer, i, gConjuntoDoQuadro, 3, p);
     }
 }
 
@@ -191,12 +155,12 @@ inline void criarPipelines(const forgeframe::Target& alvo)
 
     PipelineDesc desc = {};
     desc.mType = PIPELINE_TYPE_GRAPHICS;
-    // Os TRES conjuntos, cada um na sua cadencia (task 18). O primeiro
+    // Os conjuntos, cada um na sua cadencia (task 18). O primeiro
     // argumento (`Persistent`) segue NULL: o modulo nao tem recurso que
     // viva o programa inteiro.
     PIPELINE_LAYOUT_DESC(desc, NULL, SRT_LAYOUT_DESC(MeshSrtData, PerFrame),
                          SRT_LAYOUT_DESC(MeshSrtData, PerBatch),
-                         SRT_LAYOUT_DESC(MeshSrtData, PerDraw));
+                         NULL);
     GraphicsPipelineDesc& grafico = desc.mGraphicsDesc;
     grafico.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
     grafico.mRenderTargetCount = 1;
@@ -214,7 +178,7 @@ inline void criarPipelines(const forgeframe::Target& alvo)
         }
         // Sem `const`: o `GraphicsPipelineDesc::pVertexLayout` e um ponteiro
         // NAO-const, ao contrario do da carga.
-        VertexLayout layout = layoutDe(v);
+        VertexLayout layout = layoutDoPipeline(v);
         grafico.pVertexLayout = &layout;
         grafico.pShaderProgram = gShaders[v];
         addPipeline(gRenderer, &desc, &gPipelines[v]);
@@ -253,7 +217,6 @@ inline void load(const ReloadDesc* reloadDesc, const TinyImageFormat colorFormat
         detalhe::criarShaders();
         detalhe::criarMapasDeSombra(); // antes dos materiais, que o ligam
         detalhe::criarConjuntoDoQuadro();
-        detalhe::criarConjuntoDosObjetos();
         detalhe::criarConjuntoDosMateriais();
         if (detalhe::gDesc.hdr)
         {
@@ -261,7 +224,7 @@ inline void load(const ReloadDesc* reloadDesc, const TinyImageFormat colorFormat
         }
     }
     // Onde as malhas se desenham: a imagem da cena, ou a tela.
-    const TinyImageFormat daCena = detalhe::gDesc.hdr ? detalhe::kFormatoDaCena : colorFormat;
+    const TinyImageFormat daCena = detalhe::gDesc.hdr ? detalhe::formatoDaCena() : colorFormat;
     if (reloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
     {
         if (detalhe::gDesc.hdr)
@@ -305,11 +268,11 @@ inline void unload(const ReloadDesc* reloadDesc)
         detalhe::soltarShaderDoTom();
         detalhe::liberarConstantBuffers(detalhe::gCbDoQuadro, detalhe::quadrosDoConjunto());
         detalhe::liberarConstantBuffers(detalhe::gBufDeJuntas, detalhe::gDesc.frameCount);
-        detalhe::liberarConstantBuffers(detalhe::gCbDoObjeto, detalhe::gDesc.frameCount);
+        detalhe::liberarConstantBuffers(detalhe::gBufDeObjetos, detalhe::gDesc.frameCount);
+        detalhe::liberarConstantBuffers(detalhe::gBufDaOrdem, detalhe::gDesc.frameCount);
         detalhe::liberarConstantBuffers(detalhe::gCbDoMaterial, detalhe::gDesc.maxMaterials + 1u);
 
-        for (DescriptorSet** conjunto: { &detalhe::gConjuntoDoQuadro, &detalhe::gConjuntoDeMaterial,
-                                         &detalhe::gConjuntoDoObjeto })
+        for (DescriptorSet** conjunto : { &detalhe::gConjuntoDoQuadro, &detalhe::gConjuntoDeMaterial })
         {
             if (*conjunto)
             {

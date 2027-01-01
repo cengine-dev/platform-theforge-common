@@ -16,8 +16,8 @@ namespace forgemesh {
 
 namespace detalhe {
 
-/// 16 bits por canal. O de 11 pesa metade, e tem menos passos que a tela nos tons claros.
-inline constexpr TinyImageFormat kFormatoDaCena = TinyImageFormat_R16G16B16A16_SFLOAT;
+/// O leve tem 11 bits por canal e pesa metade: ver `hdrPreciso`.
+inline TinyImageFormat formatoDaCena() { return gDesc.hdrPreciso ? TinyImageFormat_R16G16B16A16_SFLOAT : TinyImageFormat_B10G11R11_UFLOAT; }
 
 /// O primeiro tem metade da janela, e cada um, metade do anterior.
 inline constexpr uint32_t kDegrausDoHalo = 5;
@@ -70,7 +70,7 @@ inline RenderTarget* criarImagemDeLuz(const uint32_t largura, const uint32_t alt
     desc.mArraySize = 1;
     desc.mMipLevels = 1;
     desc.mSampleCount = SAMPLE_COUNT_1;
-    desc.mFormat = kFormatoDaCena;
+    desc.mFormat = formatoDaCena();
     desc.mClearValue = fundo;
     desc.mStartState = RESOURCE_STATE_RENDER_TARGET;
     desc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
@@ -154,7 +154,7 @@ inline void criarPipelinesDoHalo()
     {
         PipelineDesc desc = {};
         PIPELINE_LAYOUT_DESC(desc, NULL, SRT_LAYOUT_DESC(HaloSrtData, PerFrame), NULL, NULL);
-        criarPipelineDeTelaCheia(desc, gShaderDoHalo[i], kFormatoDaCena, SAMPLE_COUNT_1, 0,
+        criarPipelineDeTelaCheia(desc, gShaderDoHalo[i], formatoDaCena(), SAMPLE_COUNT_1, 0,
                                  i == kHaloSobe ? &mistura : NULL, &gPipelineDoHalo[i]);
     }
 }

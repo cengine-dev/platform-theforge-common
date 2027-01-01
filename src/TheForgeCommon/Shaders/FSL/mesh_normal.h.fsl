@@ -9,11 +9,10 @@
 // O fator nao importa: o fragment renormaliza.
 //
 // A tangente continua indo pela matriz do objeto, que e o certo para ela.
-float3 normalParaOMundo(float4x4 modelo, float3 n)
+//
+// `x`, `y` e `z` sao as colunas da matriz: para onde vao os tres eixos do objeto.
+float3 normalParaOMundo(float3 x, float3 y, float3 z, float3 n)
 {
-    float3 x = mul(modelo, float4(1.0f, 0.0f, 0.0f, 0.0f)).xyz;
-    float3 y = mul(modelo, float4(0.0f, 1.0f, 0.0f, 0.0f)).xyz;
-    float3 z = mul(modelo, float4(0.0f, 0.0f, 1.0f, 0.0f)).xyz;
     return cross(y, z) * n.x + cross(z, x) * n.y + cross(x, y) * n.z;
 }
 

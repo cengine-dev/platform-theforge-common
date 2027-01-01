@@ -26,7 +26,7 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 - [Sombra](docs/sombra.md): uma area ou duas, e o que nao se desenha
 - [Quando algo da errado](docs/quando-algo-da-errado.md): o quadro lento, a placa que trava e o comando errado
 
-## Conteudo (0.54.1)
+## Conteudo (0.55.0)
 
 > **A versao que o BUILD le esta no `TheForgeCommon.props`**
 > (`TheForgeCommonVersion`), e ela e a fonte. O numero deste titulo e prosa para
@@ -41,6 +41,19 @@ Para que serve cada ferramenta, como ligar, o que cada numero muda, quanto custa
 > ganharam secao aqui — `Paint-Mask`, o ARRASTAR, o triangulo do `forgeline`, os
 > contadores de lote e a cor por vertice. A lacuna e anterior a 0.16.0 e fica
 > registrada em vez de continuada em silencio.
+
+### Novo na 0.55.0
+
+O desenho mais leve (task 55). **Nada muda na API**, e os tempos estao na ficha do [desempenho](../cengine/docs/desempenho.md), na cengine.
+
+- **Corpos de malha e material iguais vao num comando so**, com ou sem esqueleto. Sozinho: quem chama `draw` nao faz nada.
+  `Stats::comandos` diz em quantos couberam. O conjunto `PerDraw` deixou de existir.
+- Os opacos se desenham do mais perto para o mais longe, e o que fica atras de outro nao se pinta.
+- A sombra le o mapa em quatro leituras, e nao dezesseis, e nenhuma na face de costas para a luz. A imagem e a mesma.
+- **A imagem do `hdr` pesa metade**, e a cor pode mudar ate 3 niveis em 255. `mesh.hdrPreciso` volta ao peso antigo.
+- O relogio da placa separa tambem a sombra e os corpos (`Desenho::sombra` e `Desenho::corpos`).
+- Ate 1024 atores animados: eram 64. So se paga pelos que existem.
+- `TheForgeWindowDesc::esperarATela`: falso so para medir.
 
 ### Novo na 0.54.1
 

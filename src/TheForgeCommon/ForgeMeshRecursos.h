@@ -116,27 +116,25 @@ inline void escreverCb(Buffer* destino, const T& dado)
     endUpdateResource(&atualizacao);
 }
 
-/// Os objetos do quadro num buffer SO, um trecho por objeto (task 17).
-///
-/// Ate a 0.30.0 era um buffer por objeto, e o D3D12 da no minimo 64 KB a cada um:
-/// mil objetos eram 128 MB para guardar 160 KB.
-inline Buffer** criarBuffersDeObjeto(const uint32_t quadros, const uint32_t objetos)
+/// Um por quadro em voo, que o processador escreve e a placa le. `descritor` diz como ela le: por indice, no
+/// shader, ou como dado de vertice.
+inline Buffer** criarBuffersDoQuadro(const DescriptorType descritor, const uint32_t quantos, const uint32_t passo, const char* nome)
 {
-    // O descritor de um uniforme so comeca em multiplo disto (256 no D3D12).
-    const uint32_t alinhamento = gRenderer->pGpu->mUniformBufferAlignment;
-    gPassoDoObjeto = ((uint32_t)sizeof(UniformeDoObjeto) + alinhamento - 1u) / alinhamento * alinhamento;
-
-    Buffer** buffers = (Buffer**)tf_calloc(quadros, sizeof(Buffer*));
-    for (uint32_t i = 0; i < quadros; ++i)
+    Buffer** buffers = (Buffer**)tf_calloc(gDesc.frameCount, sizeof(Buffer*));
+    for (uint32_t i = 0; i < gDesc.frameCount; ++i)
     {
         BufferLoadDesc desc = {};
-        desc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        desc.mDesc.mDescriptors = descritor;
         desc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-        // Sem o descritor do buffer INTEIRO, que passaria do maximo de um
-        // uniforme (64 KB): cada trecho ganha o seu.
-        desc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT | BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION;
-        desc.mDesc.mSize = (uint64_t)gPassoDoObjeto * (objetos > 0 ? objetos : 1u);
-        desc.mDesc.pName = "ForgeMesh objetos";
+        desc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+        if (descritor == DESCRIPTOR_TYPE_BUFFER)
+        {
+            desc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+            desc.mDesc.mElementCount = quantos;
+            desc.mDesc.mStructStride = passo;
+        }
+        desc.mDesc.mSize = (uint64_t)quantos * passo;
+        desc.mDesc.pName = nome;
         desc.ppBuffer = &buffers[i];
         addResource(&desc, NULL);
     }
@@ -156,6 +154,9 @@ inline uint32_t capacidadeDeJuntas()
 {
     return (gDesc.skinning && gDesc.maxJuntas > 0) ? gDesc.maxJuntas : 1u;
 }
+
+/// Com `maxInstances` zero sobra um: buffer vazio nao se cria.
+inline uint32_t capacidadeDeObjetos() { return gDesc.maxInstances > 0 ? gDesc.maxInstances : 1u; }
 
 /// Liga os mapas e o fator de um slot do descriptor set de material.
 inline void ligarMaterial(const uint32_t slot, Texture* cor, Texture* normal)

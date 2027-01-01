@@ -134,12 +134,12 @@ public:
             marcar(nome, true);
         }
     }
-    /// O proximo desenho e deste objeto.
-    void objeto(const std::string& nome)
+    /// O proximo desenho e deste objeto, ou de `quantos` iguais a ele num comando so.
+    void objeto(const std::string& nome, const uint32_t quantos = 1)
     {
         if (m_ligado)
         {
-            marcar(nome.c_str(), false);
+            marcar(quantos > 1 ? (nome + " x" + std::to_string(quantos)).c_str() : nome.c_str(), false);
         }
     }
     /// A ultima coisa do quadro.

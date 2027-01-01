@@ -30,23 +30,24 @@ float dentroDoMapa(float3 p, float lado)
 
 // Media de 4x4 comparacoes, com a borda pesada pela posicao dentro do ponto: e o que tira o
 // serrilhado. Compara antes de misturar: a media das PROFUNDIDADES nao quer dizer nada.
+//
+// Sao quatro leituras, e nao dezesseis: cada uma traz quatro pontos vizinhos, na ordem (0,1) (1,1)
+// (1,0) (0,0). Ela se pede no CANTO entre os quatro, onde o arredondamento nao muda quais sao.
 float luzNoMapa(Tex2D(float) mapa, float lado, float3 p)
 {
     float2 posicao = p.xy * lado - 0.5f;
     float2 base = floor(posicao);
     float2 resto = posicao - base;
-    float  soma = 0.0f;
-    for (int y = -1; y <= 2; ++y)
-    {
-        for (int x = -1; x <= 2; ++x)
-        {
-            float2 onde = (base + float2(x, y) + 0.5f) / lado;
-            float  perto = SampleLvlTex2D(mapa, gSamplerPointClamp, onde, 0).r;
-            float  peso = (x == -1 ? 1.0f - resto.x : (x == 2 ? resto.x : 1.0f)) *
-                         (y == -1 ? 1.0f - resto.y : (y == 2 ? resto.y : 1.0f));
-            soma += (p.z <= perto + 0.0005f) ? peso : 0.0f;
-        }
-    }
+    float  z = p.z - 0.0005f;
+    // As colunas pesam (1-x, 1, 1, x), e as linhas igual.
+    float4 a = step(float4(z, z, z, z), GatherRedTex2D(mapa, gSamplerPointClamp, base / lado));
+    float4 b = step(float4(z, z, z, z), GatherRedTex2D(mapa, gSamplerPointClamp, (base + float2(2.0f, 0.0f)) / lado));
+    float4 c = step(float4(z, z, z, z), GatherRedTex2D(mapa, gSamplerPointClamp, (base + float2(0.0f, 2.0f)) / lado));
+    float4 d = step(float4(z, z, z, z), GatherRedTex2D(mapa, gSamplerPointClamp, (base + float2(2.0f, 2.0f)) / lado));
+    float  x0 = 1.0f - resto.x;
+    float  y0 = 1.0f - resto.y;
+    float  soma = dot(a, float4(x0, 1.0f, y0, x0 * y0)) + dot(b, float4(1.0f, resto.x, resto.x * y0, y0)) +
+                 dot(c, float4(x0 * resto.y, resto.y, 1.0f, x0)) + dot(d, float4(resto.y, resto.x * resto.y, resto.x, 1.0f));
     return soma / 9.0f;
 }
 

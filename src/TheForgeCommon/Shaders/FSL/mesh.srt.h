@@ -9,7 +9,7 @@
 // Foi a ausencia deste arquivo que obrigou o Vigil a reprojetar vertice a
 // vertice, todo quadro, dentro de um batcher de linhas 2D.
 //
-// ## Tres conjuntos, e cada um muda numa cadencia
+// ## Dois conjuntos, e cada um muda numa cadencia
 //
 // Ate a 0.22.1 havia UM conjunto, chamado `PerFrame`, ligado **por desenho**, e
 // ele carregava tres coisas que mudam em ritmos diferentes: a camera e a luz
@@ -21,7 +21,10 @@
 // |---|---|---|
 // | `PerFrame` | camera, luz, ambiente, modo de conferencia | uma vez por quadro |
 // | `PerBatch` | o material: fator de cor + os dois mapas | quando o material muda |
-// | `PerDraw` | a matriz de modelo do objeto | por objeto |
+//
+// O que e de cada OBJETO (a matriz de modelo) nao tem conjunto: mora num buffer do quadro, `gObjetos`, e
+// quem diz ao vertice qual e o dele e um numero por corpo. Assim corpos de malha e material iguais vao num
+// comando so (task 55). Ate a 0.54.1 cada corpo ligava um conjunto, o `PerDraw`, e era um comando.
 //
 // **O ganho nao e so o nome.** O buffer por desenho encolheu de 192 para 64
 // bytes, e a luz passou a ser escrita uma vez por quadro em vez de uma vez por
@@ -115,9 +118,9 @@ STRUCT(UniformeDoMaterial)
 };
 
 // -----------------------------------------------------------------------------
-// PerDraw -- o objeto
+// O objeto: um por corpo, em `gObjetos`
 // -----------------------------------------------------------------------------
-STRUCT(UniformeDoObjeto)
+STRUCT(DadosDoObjeto)
 {
     // A matriz de MODELO. Ela posiciona o corpo e leva a normal ao espaco de
     // MUNDO, que e onde a luz vive. Sem ela, girar o objeto giraria a
@@ -128,7 +131,12 @@ STRUCT(UniformeDoObjeto)
     //
     // **Escala negativa nao e.** Ela inverte o enrolamento dos triangulos, e o
     // descarte de faces passa a esconder a frente do corpo.
-    DATA(float4x4, modelo, None);
+    //
+    // Em quatro COLUNAS, e nao `float4x4`: ver o `gJuntas`.
+    DATA(float4, x, None);
+    DATA(float4, y, None);
+    DATA(float4, z, None);
+    DATA(float4, origem, None);
 
     // `x` = o indice da PRIMEIRA junta deste objeto no `gJuntas`. So o
     // `mesh_skin.vert` le. `yzw` completam os 16 bytes.
@@ -146,6 +154,7 @@ BEGIN_SRT_NO_AB(MeshSrtData)
         // matriz dentro de um buffer estruturado depende de flag de compilador
         // e de API, e transposta ela deforma de um jeito plausivel.
         DECL_BUFFER(PerFrame, Buffer(float4), gJuntas)
+        DECL_BUFFER(PerFrame, Buffer(DadosDoObjeto), gObjetos)
     END_SRT_SET(PerFrame)
 
     // **Nao ha sampler declarado**: o `defaults.h` ja publica onze samplers
@@ -162,8 +171,4 @@ BEGIN_SRT_NO_AB(MeshSrtData)
         DECL_TEXTURE(PerBatch, Tex2D(float), gMapaDeSombra)
         DECL_TEXTURE(PerBatch, Tex2D(float), gMapaDeSombraLonge)
     END_SRT_SET(PerBatch)
-
-    BEGIN_SRT_SET(PerDraw)
-        DECL_CBUFFER(PerDraw, CBUFFER(UniformeDoObjeto), gObjeto)
-    END_SRT_SET(PerDraw)
 END_SRT(MeshSrtData)

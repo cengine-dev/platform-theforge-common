@@ -6,6 +6,7 @@
 // vale com e sem esqueleto. Precisa do `mesh.srt.h` incluido antes.
 
 #include "mesh_normal.h.fsl"
+#include "mesh_objeto.h.fsl"
 
 STRUCT(VSOutput)
 {
@@ -19,19 +20,19 @@ STRUCT(VSOutput)
     DATA(float3, Mundo, TEXCOORD1); // para a sombra (task 24)
 };
 
-VSOutput verticeDaMalha(float3 posicao, float3 normal, float3 tangente, float2 uv)
+VSOutput verticeDaMalha(DadosDoObjeto objeto, float3 posicao, float3 normal, float3 tangente, float2 uv)
 {
     VSOutput Out;
     // **DUAS multiplicacoes, e nao uma** (task 18). A `viewProj` vive no
-    // conjunto PerFrame e a `modelo` no PerDraw, porque mudam em cadencias
+    // conjunto PerFrame e a do objeto no `gObjetos`, porque mudam em cadencias
     // diferentes. Ate a 0.22.1 a CPU compunha `mvp` e mandava uma matriz so --
     // o que custava reescrever a camera dentro de cada objeto.
-    float4 mundo = mul(gObjeto.modelo, float4(posicao, 1.0f));
+    float4 mundo = pontoNoMundo(objeto, posicao);
     Out.Position = mul(gQuadro.viewProj, mundo);
     Out.Mundo = mundo.xyz;
-    Out.Normal = normalParaOMundo(gObjeto.modelo, normal);
-    // O `0.0f` na quarta componente faz disto uma DIRECAO: a translacao nao conta.
-    Out.Tangent = mul(gObjeto.modelo, float4(tangente, 0.0f)).xyz;
+    Out.Normal = normalParaOMundo(objeto.x.xyz, objeto.y.xyz, objeto.z.xyz, normal);
+    // Uma DIRECAO: a translacao nao conta.
+    Out.Tangent = objeto.x.xyz * tangente.x + objeto.y.xyz * tangente.y + objeto.z.xyz * tangente.z;
     Out.UV = uv;
     return Out;
 }

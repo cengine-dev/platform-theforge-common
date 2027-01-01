@@ -5,8 +5,10 @@
 // Peca INTERNA: quem desenha inclui so o `ForgeMesh.h`.
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <tuple>
 #include <vector>
 
 // The-Forge (o include path do projeto aponta para a raiz do The-Forge).
@@ -171,6 +173,24 @@ enum Variante : uint32_t
 
 namespace detalhe {
 
+/// O arranjo do vertice mais um numero por CORPO: qual dos `gObjetos` e o dele. So o pipeline o usa, porque
+/// o arquivo da malha nao o tem.
+[[nodiscard]] inline VertexLayout layoutDoPipeline(const uint32_t variante)
+{
+    VertexLayout layout = layoutDe(variante);
+    layout.mBindingCount = 2;
+    layout.mBindings[1].mStride = sizeof(uint32_t);
+    layout.mBindings[1].mRate = VERTEX_BINDING_RATE_INSTANCE;
+    VertexAttrib& objeto = layout.mAttribs[layout.mAttribCount];
+    objeto.mSemantic = SEMANTIC_TEXCOORD1;
+    objeto.mFormat = TinyImageFormat_R32_UINT;
+    objeto.mBinding = 1;
+    objeto.mLocation = layout.mAttribCount;
+    objeto.mOffset = 0;
+    ++layout.mAttribCount;
+    return layout;
+}
+
 inline Renderer*      gRenderer = NULL;
 inline MeshBatcherDesc gDesc = {};
 
@@ -210,27 +230,28 @@ inline MapaDeSombra       gMapasDeSombra[kMapasDeSombra] = {};
 struct Pedido
 {
     uint32_t malha = 0;    // a vaga em `gMalhas`
-    uint32_t objeto = 0;   // o indice no conjunto PerDraw
+    uint32_t objeto = 0;   // o indice em `gObjetos`
     uint32_t material = 0; // o indice no conjunto PerBatch
     Variante variante = kSimples;
     cengine::math3d::Vec3 origem = {};
     cengine::math3d::Sphere tamanho = {}; // no mundo
+    float longe = 0.0f; // de quem olha, para a ordem do quadro
 };
 inline std::vector<Pedido> gOpacosDoQuadro;
 inline std::vector<Pedido> gTransparentesDoQuadro;
-inline std::vector<const Pedido*> gOrdemDaSombra; // os opacos, do menor corpo para o maior
+inline std::vector<const Pedido*> gOrdem; // a de um passe, com os iguais lado a lado
 inline bool                gFilaExecutada = false;
 
 // **Um conjunto por FREQUENCIA** (task 18). Ate a 0.22.1 havia um so, chamado
 // `PerFrame` e ligado por DESENHO, carregando as tres cadencias juntas.
 inline DescriptorSet* gConjuntoDoQuadro = NULL;  // camera + luz: ver `quadrosDoConjunto`
 inline DescriptorSet* gConjuntoDeMaterial = NULL; // material: maxMaterials + 1
-inline DescriptorSet* gConjuntoDoObjeto = NULL;  // a modelo: frameCount x maxInstances
 
 inline Buffer** gCbDoQuadro = NULL;    // o mesmo
 inline Buffer** gCbDoMaterial = NULL;  // maxMaterials + 1
-inline Buffer** gCbDoObjeto = NULL;    // frameCount, com maxInstances trechos cada
-inline uint32_t gPassoDoObjeto = 0;    // bytes de um trecho ao seguinte
+inline Buffer** gBufDeObjetos = NULL;  // frameCount, com maxInstances `DadosDoObjeto` cada
+inline Buffer** gBufDaOrdem = NULL;    // frameCount: que objeto e cada corpo dos comandos, um passe atras do outro
+inline uint32_t gOrdemUsada = 0;       // neste quadro
 inline Buffer** gBufDeJuntas = NULL;   // frameCount, com maxJuntas matrizes cada
 inline uint32_t gJuntasUsadas = 0;     // neste quadro
 

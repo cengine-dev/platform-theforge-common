@@ -37,6 +37,8 @@ STRUCT(VSInput)
     // ramo); a UV sao dois `half`.
     DATA(uint, Tangent, TANGENT);
     DATA(uint, UV, TEXCOORD0);
+
+    DATA(uint, Objeto, TEXCOORD1); // por CORPO, e nao por vertice: qual dos `gObjetos`
 };
 
 ROOT_SIGNATURE(DefaultRootSignature)
@@ -57,6 +59,6 @@ VSOutput VS_MAIN(VSInput In)
     // quando a textura repete), entao usar o `unpackUnorm2x16` da normal aqui
     // grampearia as coordenadas em [0,1] -- e o defeito apareceria so em modelo
     // com UV fora do quadrado.
-    VSOutput Out = verticeDaMalha(In.Position, normal, tangente, unpack2Floats(In.UV));
+    VSOutput Out = verticeDaMalha(gObjetos[In.Objeto], In.Position, normal, tangente, unpack2Floats(In.UV));
     RETURN(Out);
 }

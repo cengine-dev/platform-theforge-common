@@ -25,6 +25,7 @@
 // O consumidor precisa de `TheForgeCommonSkeleton` no `.vcxproj` (libs do ozz).
 
 #include <cstdint>
+#include <deque>
 
 #include "Common_3/Resources/AnimationSystem/Animation/AnimatedObject.h"
 #include "Common_3/Resources/AnimationSystem/Animation/Animation.h"
@@ -56,7 +57,7 @@ inline constexpr uint32_t kInvalido = 0xffffffffu;
 
 inline constexpr uint32_t kMaxRigs = 8;
 inline constexpr uint32_t kMaxClipes = 64;
-inline constexpr uint32_t kMaxAtores = 64;
+inline constexpr uint32_t kMaxAtores = 1024;
 
 namespace detalhe {
 
@@ -77,7 +78,7 @@ struct Ator
 
 inline Rig              gRigs[kMaxRigs];
 inline Clip             gClipes[kMaxClipes];
-inline Ator             gAtores[kMaxAtores];
+inline std::deque<Ator> gAtores; // cresce com o uso, e quem ja esta nao muda de lugar
 inline TabelaDeRecursos gVagasDeRig{ kMaxRigs };
 inline TabelaDeRecursos gVagasDeClipe{ kMaxClipes };
 inline TabelaDeRecursos gVagasDeAtor{ kMaxAtores };
@@ -319,7 +320,12 @@ inline bool unloadClip(const ClipHandle h)
         return kInvalido;
     }
 
-    detalhe::Ator& a = detalhe::gAtores[TabelaDeRecursos::vagaDe(h)];
+    const uint32_t vaga = TabelaDeRecursos::vagaDe(h);
+    while (detalhe::gAtores.size() <= vaga)
+    {
+        detalhe::gAtores.emplace_back();
+    }
+    detalhe::Ator& a = detalhe::gAtores[vaga];
     a.faixas = quantos;
     a.falhaLogada = false;
     a.rig = rig;

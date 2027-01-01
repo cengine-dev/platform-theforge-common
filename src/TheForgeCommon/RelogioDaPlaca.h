@@ -21,8 +21,10 @@ enum class Trecho : uint32_t
     Quadro, ///< tudo o que a placa fez
     Tela,   ///< so levar a cena para a tela
     Halo,   ///< so o brilho em volta da luz forte
+    Sombra, ///< so os mapas de sombra
+    Corpos, ///< so as malhas na tela: opacas, transparentes e particulas
 };
-inline constexpr uint32_t kTrechos = 3;
+inline constexpr uint32_t kTrechos = 5;
 
 class RelogioDaPlaca
 {
@@ -57,7 +59,8 @@ public:
         m_primeira = indice * kTrechos;
         if (m_anotados & (1u << indice))
         {
-            relogio().desenhou({ .quadro = ler(Trecho::Quadro), .tela = ler(Trecho::Tela), .halo = ler(Trecho::Halo) });
+            relogio().desenhou({ .quadro = ler(Trecho::Quadro), .tela = ler(Trecho::Tela), .halo = ler(Trecho::Halo),
+                                 .sombra = ler(Trecho::Sombra), .corpos = ler(Trecho::Corpos) });
         }
         m_anotados |= 1u << indice;
         m_feitos = 0;
@@ -87,7 +90,7 @@ public:
         {
             return;
         }
-        for (const Trecho trecho : { Trecho::Tela, Trecho::Halo })
+        for (const Trecho trecho : { Trecho::Tela, Trecho::Halo, Trecho::Sombra, Trecho::Corpos })
         {
             if (!(m_feitos & (1u << static_cast<uint32_t>(trecho)))) // hora que ninguem anotou nao se le
             {

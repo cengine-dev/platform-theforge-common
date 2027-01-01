@@ -110,6 +110,10 @@ struct TheForgeWindowDesc
     // Da mais trabalho ao processador: so para procurar defeito. O titulo da janela avisa.
     bool conferirComandos = false;
 
+    // Cada quadro espera a vez da tela. Desligar so serve para MEDIR: o quadro passa a custar o que custa, e a
+    // placa trabalha sem folga.
+    bool esperarATela = true;
+
     // Cor de clear do swapchain (RGBA 0..1).
     float clearColor[4] = { 0.02f, 0.02f, 0.05f, 1.0f };
 };
