@@ -1,6 +1,6 @@
 # 50 - A trava na sombra
 
-- **Status:** in-progress
+- **Status:** done (0.55.1). Reabrir se travar de novo na sombra
 - **Categoria:** Plataforma / 3D
 
 O registro da trava (task 46) falou pela primeira vez em 2026-12-31. Cinco quedas, `0x887A0006`, e as cinco no passe de
@@ -90,7 +90,10 @@ cinco em cinco não parece acaso.
    pode ser o desenho novo, pode ser a rajada.
 
    **Confirmação, no mesmo dia (12:58 a 13:47),** com três voltas corrigidas para cada uma sem: **0 travas em 28 voltas** com a 0.55.1,
-   e 4 em 9 com a 0.55.0. Somados os dois ensaios, 0 em 36 contra 10 em 17. Falta o uso normal.
+   e 4 em 9 com a 0.55.0. Somados os dois ensaios, 0 em 36 contra 10 em 17.
+
+   **No uso normal:** o dono jogou as sete fases na mesma tarde, umas 20 mil imagens seguidas, quase tudo pelos olhos do guerreiro,
+   sem travar.
 
 ## Já descartado, lendo o código
 

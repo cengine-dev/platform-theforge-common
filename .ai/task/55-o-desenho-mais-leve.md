@@ -1,6 +1,6 @@
 # 55 - O desenho mais leve
 
-- **Status:** in-progress (falta o dono ver na tela e aprovar)
+- **Status:** done, visto em 2027-01-01
 - **Categoria:** Desempenho
 - **Entrega:** 0.55.0
 - **Origem:** o dono, em 2027-01-01: *"gostaria de ter um desempenho tao bom ou semelhante ao de engines populares"*

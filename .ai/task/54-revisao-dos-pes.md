@@ -1,6 +1,6 @@
 # 54 - Revisão do ciclo dos pés na ladeira
 
-- **Status:** in-progress
+- **Status:** done, aprovada em 2027-01-01
 - **Categoria:** Plataforma
 - **Entrega:** 0.54.1, com a cengine 0.47.0
 
