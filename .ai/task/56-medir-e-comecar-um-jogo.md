@@ -1,6 +1,6 @@
 # 56 - Medir, e começar um jogo
 
-- **Status:** in-progress, à espera do dono
+- **Status:** done, aprovada em 2027-01-01
 - **Aberta em:** 2027-01-01
 - **Entrega:** 0.56.0. Requer cengine 0.50.0
 - **Na cengine:** tasks 75 e 76
